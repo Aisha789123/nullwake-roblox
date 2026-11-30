@@ -29,3 +29,6 @@ Added party invitations, acceptance, decline and leaving, plus Solo, Duo and Squ
 
 ## Signal repeaters
 Added two optional calibration stations with a timed cooperative challenge and an extraction-only reward.
+
+## Operations wing
+Added crew dispatch and field training areas with distinct lighting, floor markings and signage. The lobby console scrolls when vertical space is limited.

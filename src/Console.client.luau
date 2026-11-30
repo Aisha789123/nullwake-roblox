@@ -15,8 +15,8 @@ local gui=Instance.new("ScreenGui")
 gui.Name="NullwakeConsole"
 gui.ResetOnSpawn=false
 gui.Parent=player:WaitForChild("PlayerGui")
-local function frame(parent,size,position)
- local f=Instance.new("Frame")
+local function frame(parent,size,position,className)
+ local f=Instance.new(className or "Frame")
  f.BackgroundColor3=navy
  f.BackgroundTransparency=.09
  f.BorderSizePixel=0
@@ -57,8 +57,14 @@ local function button(parent,value,y,callback,x,width)
  b.Activated:Connect(callback)
  return b
 end
-local panel=frame(gui,UDim2.new(1,-24,0,341),UDim2.fromOffset(12,16))
-Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(360,341)
+local panel = frame(gui, UDim2.new(1, -24, 1, -42), UDim2.fromOffset(12, 16), "ScrollingFrame")
+panel.Name = "LobbyConsole"
+panel.CanvasSize = UDim2.fromOffset(0, 341)
+panel.ScrollingDirection = Enum.ScrollingDirection.Y
+panel.ScrollBarThickness = 4
+panel.ScrollBarImageColor3 = cyan
+panel.VerticalScrollBarInset = Enum.ScrollBarInset.ScrollBar
+Instance.new("UISizeConstraint", panel).MaxSize = Vector2.new(360, 341)
 local glyph=label(panel,"◈  EXPEDITION CONTROL",12,20,12,cyan,true)
 local title=label(panel,"NULLWAKE",32,47,34,white,true)
 local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
@@ -96,8 +102,8 @@ local function getSelectedOperator()
   end
  end
  table.sort(candidates, function(left, right) return left.UserId < right.UserId end)
- if #candidates == 0 then return nil end
- return candidates[(inviteTargetIndex - 1) % #candidates + 1]
+ if #candidates == 0 then return nil, 0 end
+ return candidates[(inviteTargetIndex - 1) % #candidates + 1], #candidates
 end
 
 local retryProfile = button(panel, "Retry profile", 181, function()
@@ -195,6 +201,8 @@ local function draw()
  local partyLeader = attr("PartyLeader")
  local invitation = attr("PartyInvite")
  local partyOpen = page == "Party" and not training and not profileUnavailable
+ local availableOperators = 0
+ if partyOpen then selectedOperator, availableOperators = getSelectedOperator() end
  local phaseMode = state:GetAttribute("MatchMode")
  local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
  panel.Visible=not active and not training
@@ -254,10 +262,9 @@ local function draw()
  local canQueue = status == "Queued" or (status == "Lobby" and (not partyLeader or partyLeader == player.UserId))
  partyButton.Visible = not training and not profileUnavailable
  partyButton.Text = invitation and "Party invitation" or (partyOpen and "Close party" or "Party")
- modeButton.Visible = partyButton.Visible
+ modeButton.Visible = partyButton.Visible and (not partyOpen or (availableOperators > 1 and not invitation))
  modeButton.Active = status == "Lobby"
  modeButton.Text = partyOpen and "Next operator" or ("Mode: " .. mode)
- if partyOpen then selectedOperator = getSelectedOperator() end
  partyPrimary.Visible = partyOpen and (invitation ~= nil or (selectedOperator ~= nil and (not partyLeader or partyLeader == player.UserId)))
  partyPrimary.Text = invitation and "Accept invitation" or "Invite operator"
  partySecondary.Visible = partyOpen and (invitation ~= nil or partyId ~= nil)

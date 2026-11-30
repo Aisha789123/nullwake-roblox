@@ -31,3 +31,5 @@ In the lobby, click **Guide → Start training**. Recover the practice sample, t
 
 ## Multiplayer queues
 Select **Mode** to cycle through Solo, Duo and Squad. Open **Party** to invite another operator in your server. The party leader queues the group. Duo and Squad matchmaking fill open spots with available operators from the same server.
+
+The cyan Crew Dispatch area points players to the mode and party controls. The amber Field Training area points players to the guide and practice deck.
