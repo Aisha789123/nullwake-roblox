@@ -11,3 +11,7 @@ Added amber salvage, the Survey Bunker, named vault artifacts, extraction contra
 ## Artifact collection
 
 Added the lobby artifact inventory and per-type profile counts. The inventory updates on extraction and also tracks completed survey contracts.
+
+## Training deck
+
+Added an interactive two-step lobby tutorial with sample recovery, practice extraction, and an early return button.

@@ -67,8 +67,9 @@ local page="Briefing"
 local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
 local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Briefing" or "Profile" end,0,.25)
 local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.25,.25)
-button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
-button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
+local inventoryButton = button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
+local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
+local trainingButton = button(panel, "Start training", 181, function() remote:FireServer("Training") end)
 local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
 local hud=frame(gui,UDim2.new(1,-24,0,129),UDim2.fromOffset(12,12))
 Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,129)
@@ -76,6 +77,8 @@ local timer=label(hud,"",8,29,22,cyan,true)
 local inventory=label(hud,"",37,25,15,white,true)
 local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
 local contract = label(hud, "", 91, 33, 12, violet, true)
+local exitTraining = button(hud, "Return to lobby", 92, function() remote:FireServer("Training") end)
+exitTraining.Size = UDim2.new(1, -28, 0, 30)
 local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
 result.AnchorPoint=Vector2.new(.5,.5)
 Instance.new("UISizeConstraint",result).MaxSize=Vector2.new(370,145)
@@ -88,12 +91,15 @@ local previousResult
 local function draw()
  local status=attr("Status")
  local active=status=="Expedition"
+ local training = status == "Training"
  local phase=state:GetAttribute("Phase")
  local remain=math.max(0,math.ceil((state:GetAttribute("Ends") or 0)-workspace:GetServerTimeNow()))
  local clock=string.format("%02d:%02d",math.floor(remain/60),remain%60)
  local gates=state:GetAttribute("Gates")
- panel.Visible=not active
- hud.Visible=active
+ panel.Visible=not active and not training
+ hud.Visible=active or training
+ contract.Visible=active
+ exitTraining.Visible=training
  local outcome=attr("Result")
  result.Visible=outcome~=nil and not active
  if outcome and outcome~=previousResult then
@@ -101,13 +107,14 @@ local function draw()
   TweenService:Create(result,TweenInfo.new(.25,Enum.EasingStyle.Quad),{Position=UDim2.new(.5,0,.72,0)}):Play()
  end
  if (status~=previousStatus or outcome~=previousResult) and UserInputService.GamepadEnabled then
-  GuiService.SelectedObject=result.Visible and dismiss or (panel.Visible and play or nil)
+  GuiService.SelectedObject=result.Visible and dismiss or (training and exitTraining or (panel.Visible and play or nil))
  end
  previousStatus=status
  previousResult=outcome
  summary.Text=outcome or ""
  local score=attr("Banked") or 0
  earnings.Text=outcome=="Extracted" and string.format("%d credits   •   %d XP",score,score*2) or "Unbanked cargo lost."
+ if outcome == "Training complete" then earnings.Text = "You recovered a sample and used the extraction control." end
  local bonus = attr("ContractBonus") or 0
  if outcome == "Extracted" and bonus > 0 then earnings.Text ..= string.format("  •  +%d contract", bonus) end
  timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
@@ -120,15 +127,26 @@ local function draw()
   state:GetAttribute("ContractGate") or ""
  )
  local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
- play.Visible=page~="Locker"
+ trainingButton.Visible = page == "Guide" and status == "Lobby"
+ play.Visible = not training and not trainingButton.Visible and page ~= "Locker"
+ profile.Visible = not training
+ shop.Visible = not training
  play.Active=canQueue
  play.TextColor3=canQueue and cyan or muted
  play.Text=status=="Queued" and ("Leave queue  /  "..clock) or (canQueue and "Queue expedition" or (phase=="Expedition" and "Expedition in progress" or "Connecting"))
- ion.Visible=page=="Locker"
+ inventoryButton.Visible = not training
+ guideButton.Visible = not training
+ ion.Visible=not training and page=="Locker"
  local canAfford=attr("Trail") or (attr("credits") or 0)>=30
  ion.Active=canAfford
  ion.TextColor3=canAfford and cyan or muted
  ion.Text=attr("Trail") and (attr("Equipped") and "Unequip ion trail" or "Equip ion trail") or "Unlock ion trail  /  30 credits"
+ if training then
+  local recovered = attr("TrainingStep") == 2
+  timer.Text = "TRAINING DECK"
+  inventory.Text = recovered and "2 / 2    PRACTICE EXTRACTION" or "1 / 2    RECOVER A SAMPLE"
+  alert.Text = recovered and "Hold Extract at the far terminal." or "Approach the cyan sample and hold Recover."
+ end
  if page=="Profile" then
   subtitle.Text="OPERATOR PROFILE"
   copy.Text=string.format("Level %d  •  %d XP  •  %d credits\n%d extractions  •  %d artifacts  •  best cargo %d",1+math.floor((attr("xp") or 0)/100),attr("xp") or 0,attr("credits") or 0,attr("extracts") or 0,attr("artifacts") or 0,attr("best") or 0)

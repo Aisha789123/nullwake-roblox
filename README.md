@@ -24,3 +24,7 @@ Studio uses in-memory progression. Player profiles in a live experience are inte
 - `screenshots/` contains Studio captures.
 
 The project uses Roblox Studio, Luau, and Git. See [Game Design](GAME_DESIGN.md), [Architecture](ARCHITECTURE.md), [Test Record](TESTING.md), and [Development Plan](DEVELOPMENT_PLAN.md). The roadmap includes party modes, cross-server matchmaking, training, audio and wider device testing.
+
+## Training deck
+
+In the lobby, click **Guide → Start training**. Recover the practice sample, then use the extraction terminal. Choose **Return to lobby** to leave early. Training carries no progression rewards.

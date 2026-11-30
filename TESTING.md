@@ -19,3 +19,6 @@ A single-client Studio run verified six field amber crystals and two bunker samp
 
 ## Artifact collection
 A new Studio run synchronized all three relays and checked the three artifact values (35, 40 and 45). A recovered Phase Lens counted as 35 cargo and stayed out of the inventory until extraction. The South Gate banked 35 cargo for 35 credits and 70 XP, with one Phase Lens and zero contract bonus. The Inventory, Continue, and Queue expedition buttons were clicked in the Studio client.
+
+## Training deck
+Clicked Guide and Start training in Studio. Recovered the practice sample, used the practice extraction control, and verified return to staging and zero XP or credits. Reopening training reset the tutorial to step one. Tested the revised compact HUD in the narrow Studio viewport and clicked Return to lobby.

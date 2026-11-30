@@ -122,7 +122,14 @@ local function setupPlayer(player)
  attr(player,"Status","Loading")
  local function characterAdded(character)
   local humanoid=character:WaitForChild("Humanoid")
-  humanoid.Died:Connect(function() finish(player,"Signal lost") end)
+  humanoid.Died:Connect(function()
+   if player:GetAttribute("NW_Status") == "Training" then
+    attr(player, "Status", "Lobby")
+    attr(player, "TrainingStep", nil)
+   else
+    finish(player, "Signal lost")
+   end
+  end)
   character:WaitForChild("HumanoidRootPart")
   trail(player)
  end
@@ -223,7 +230,8 @@ for _,part in ipairs(world.Gates:GetChildren()) do
  end
 end
 local function toggleQueue(player)
- if not Profiles.get(player) or active[player] or phase=="Expedition" then return end
+ local status = player:GetAttribute("NW_Status")
+ if not Profiles.get(player) or (status ~= "Lobby" and status ~= "Queued") or phase == "Expedition" then return end
  queue[player]=not queue[player] and true or nil
  attr(player,"Status",queue[player] and "Queued" or "Lobby")
  attr(player,"Result",nil)
@@ -243,6 +251,36 @@ end)
 state:GetAttributeChangedSignal("Phase"):Connect(function()
  launch.Enabled=state:GetAttribute("Phase")~="Expedition"
 end)
+local function returnFromTraining(player, completed)
+ attr(player, "Status", "Lobby")
+ attr(player, "TrainingStep", nil)
+ if completed then attr(player, "Result", "Training complete") end
+ position(player, Vector3.new(0, 5, 23))
+end
+
+local function trainingPrompt(part, actionText, duration, callback)
+ local interaction = Instance.new("ProximityPrompt")
+ interaction.ActionText = actionText
+ interaction.ObjectText = part.Name
+ interaction.HoldDuration = duration
+ interaction.MaxActivationDistance = 10
+ interaction.RequiresLineOfSight = false
+ interaction.Parent = part
+ interaction.Triggered:Connect(function(player)
+  if player:GetAttribute("NW_Status") == "Training" and nearby(player, part.Position) then
+   callback(player)
+  end
+ end)
+end
+
+local training = world:WaitForChild("Training")
+trainingPrompt(training["Practice sample"], "Recover", .35, function(player)
+ if player:GetAttribute("NW_TrainingStep") == 1 then attr(player, "TrainingStep", 2) end
+end)
+trainingPrompt(training["Practice extraction"], "Extract", 2.5, function(player)
+ if player:GetAttribute("NW_TrainingStep") == 2 then returnFromTraining(player, true) end
+end)
+
 remote.OnServerEvent:Connect(function(player,action)
  local t=now()
  if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
@@ -251,6 +289,16 @@ remote.OnServerEvent:Connect(function(player,action)
  if not profile then return end
  if action=="Queue" then
   toggleQueue(player)
+ elseif action == "Training" then
+  local status = player:GetAttribute("NW_Status")
+  if status == "Training" then
+   returnFromTraining(player, false)
+  elseif status == "Lobby" then
+   attr(player, "Result", nil)
+   attr(player, "TrainingStep", 1)
+   attr(player, "Status", "Training")
+   position(player, Vector3.new(0, 5, -81))
+  end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
  elseif action=="Ion" and not active[player] then
