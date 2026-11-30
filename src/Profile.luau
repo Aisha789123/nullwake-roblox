@@ -3,7 +3,7 @@ local store=not game:GetService("RunService"):IsStudio() and DataStoreService:Ge
 local Profile={}
 local sessions={}
 local function fresh()
- return {xp=0,credits=0,extracts=0,artifacts=0,best=0,owned={}}
+ return {xp=0,credits=0,extracts=0,artifacts=0,best=0,owned={},collection={},contracts=0}
 end
 function Profile.load(player)
  local data=fresh()
@@ -29,7 +29,12 @@ local function apply(data,op)
   data.xp+=op.score*2
   data.credits+=op.score
   data.extracts+=1
-  data.artifacts+=op.artifacts
+  data.artifacts += op.artifacts
+  for artifactId, count in pairs(op.collection) do
+   local previous = data.collection[artifactId]
+   data.collection[artifactId] = (type(previous) == "number" and previous or 0) + count
+  end
+  if op.contract then data.contracts += 1 end
   data.best=math.max(data.best,op.score)
  elseif op.kind=="buy" and not data.owned[op.item] and data.credits>=op.cost then
   data.credits-=op.cost
@@ -58,6 +63,7 @@ function Profile.save(player)
     for key,value in pairs(data) do if typeof(old[key])==typeof(value) then data[key]=old[key] end end
    end
    data.owned=table.clone(data.owned)
+   data.collection = table.clone(data.collection)
    for _,op in ipairs(ops) do apply(data,op) end
    return data
   end)

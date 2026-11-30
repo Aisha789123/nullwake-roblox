@@ -1,7 +1,26 @@
 # Nullwake: Extraction
 
+**Project owner:** Aisha Ismail Farid  
+**Status:** Playable local development build
+
 Enter. Discover. Survive. Escape.
 
-`Nullwake.rbxl` is the local Roblox Studio build. It contains Meridian Array, a six-minute same-server expedition with shared salvage, a cooperative vault puzzle, reactor pulses and two extraction gates. Studio Play uses session-only profiles. The Luau source is in `src`, the original Place1 save is in `backups`, and editable branding is in `branding`.
+Nullwake is a Roblox survival and extraction game. Meridian Array is a six-minute expedition for one or more players on the same server. Recover contested salvage, synchronize three relays to unlock the artifact vault, and decide whether to take the safer route to either open gate or chase the survey bonus at the designated gate.
 
-Current scope is a playable first expedition. See TESTING.md for verified behavior and DEVELOPMENT_PLAN.md for release work.
+![Survey Bunker and expedition HUD](screenshots/survey-bunker.jpg)
+
+## Play in Studio
+
+Open `Nullwake.rbxl` and press F5. Choose **Queue expedition** or use the staging portal. On keyboard, hold E at crystals, relays, artifacts and extraction controls. For local multiplayer, use **Test → Server & Clients** and queue from each client. The lobby profile, locker, and artifact inventory show the current session's progression.
+
+Studio uses in-memory progression. Player profiles in a live experience are intended to use Roblox DataStore. The cloud path requires private test validation.
+
+## Project layout
+
+- `Nullwake.rbxl` contains the playable Studio build.
+- `src/` contains the Luau runtime and editable world construction scripts.
+- `branding/` contains original artwork and its source.
+- `backups/` preserves earlier playable builds and the original Place1.
+- `screenshots/` contains Studio captures.
+
+The project uses Roblox Studio, Luau, and Git. See [Game Design](GAME_DESIGN.md), [Architecture](ARCHITECTURE.md), [Test Record](TESTING.md), and [Development Plan](DEVELOPMENT_PLAN.md). The roadmap includes party modes, cross-server matchmaking, training, audio and wider device testing.

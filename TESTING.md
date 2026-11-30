@@ -16,3 +16,6 @@ Live DataStore persistence and reconnects, device and controller layouts, perfor
 
 ## Meridian Array survey update
 A single-client Studio run verified six field amber crystals and two bunker samples, collected both bunker samples for 36 cargo, and extracted at the designated north gate for 56 credits and 112 XP including the 20-cargo contract bonus. The Early Extraction condition was observed. A Studio capture recorded the bunker and contract HUD.
+
+## Artifact collection
+A new Studio run synchronized all three relays and checked the three artifact values (35, 40 and 45). A recovered Phase Lens counted as 35 cargo and stayed out of the inventory until extraction. The South Gate banked 35 cargo for 35 credits and 70 XP, with one Phase Lens and zero contract bonus. The Inventory, Continue, and Queue expedition buttons were clicked in the Studio client.

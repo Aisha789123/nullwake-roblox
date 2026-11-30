@@ -65,6 +65,10 @@ local function sendProfile(player)
  if not data then return end
  for _,key in ipairs({"xp","credits","extracts","artifacts","best"}) do attr(player,key,data[key]) end
  attr(player,"Trail",data.owned.ion==true)
+ for _, artifactId in ipairs({"phaseLens", "signalArchive", "fluxCompass"}) do
+  attr(player, artifactId, data.collection[artifactId] or 0)
+ end
+ attr(player, "contracts", data.contracts)
 end
 local function trail(player)
  local character=player.Character
@@ -97,7 +101,13 @@ local function finish(player,reason,gateName)
  local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
  if contractCompleted then score += CONTRACT_BONUS end
- local credited=reason~="Extracted" or Profiles.change(player,{kind="bank",score=score,artifacts=run.artifacts})
+ local credited=reason~="Extracted" or Profiles.change(player,{
+  kind = "bank",
+  score = score,
+  artifacts = run.artifacts,
+  collection = run.collection,
+  contract = contractCompleted,
+ })
  sendProfile(player)
  attr(player,"Status","Lobby")
  attr(player,"Cargo",0)
@@ -169,7 +179,11 @@ for _,part in ipairs(loot) do
   local tier = part:GetAttribute("SalvageTier")
   local value = part:GetAttribute("SalvageValue") or 8
   run.score += value
-  if artifact then run.artifacts += 1 end
+  if artifact then
+   run.artifacts += 1
+   local artifactId = part:GetAttribute("ArtifactId")
+   if artifactId then run.collection[artifactId] = (run.collection[artifactId] or 0) + 1 end
+  end
   if tier == "Rare" then
    run.rare += 1
    attr(player, "Rare", run.rare)
@@ -274,16 +288,28 @@ local function begin()
  end
  local rareCrystals = {}
  for index = 1, math.min(6, #crystals) do rareCrystals[crystals[index]] = true end
- local artifactNames = {"Phase Lens", "Signal Archive", "Flux Compass"}
- local artifactIndex = 0
+ local artifacts = {}
+ for _, item in ipairs(loot) do
+  if item.Name == "Artifact" then table.insert(artifacts, item) end
+ end
+ table.sort(artifacts, function(left, right) return left.Position.X < right.Position.X end)
+ local definitions = {
+  {id = "phaseLens", name = "Phase Lens", value = 35},
+  {id = "signalArchive", name = "Signal Archive", value = 40},
+  {id = "fluxCompass", name = "Flux Compass", value = 45},
+ }
+ for index, item in ipairs(artifacts) do
+  local definition = definitions[index]
+  if definition then
+   item:SetAttribute("ArtifactId", definition.id)
+   item:SetAttribute("SalvageValue", definition.value)
+   stock[item].ObjectText = string.format("%s · +%d", definition.name, definition.value)
+  end
+ end
  for _, item in ipairs(loot) do
   local itemPrompt = stock[item]
   local available = false
-  if item.Name == "Artifact" then
-   artifactIndex += 1
-   itemPrompt.ObjectText = artifactNames[artifactIndex] or "Array artifact"
-   item:SetAttribute("SalvageValue", 30 + artifactIndex * 5)
-  else
+  if item.Name ~= "Artifact" then
    local isRare = rareCrystals[item] or item:GetAttribute("CacheSalvage") == true
    available = isRare or random:NextNumber() < .84
    item.Color = isRare and rareColor or commonColor
@@ -302,7 +328,7 @@ local function begin()
  for player in pairs(queue) do
   local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
   if humanoid and humanoid.Health>0 then
-   active[player] = {score = 0, artifacts = 0, rare = 0}
+   active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}}
    attr(player, "Rare", 0)
    attr(player,"Status","Expedition")
    attr(player,"Cargo",0)

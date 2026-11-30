@@ -65,9 +65,10 @@ local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
 local copy=label(panel,"",110,63,14,muted,false)
 local page="Briefing"
 local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
-local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Briefing" or "Profile" end,0,.34)
-local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.34,.33)
-local guide=button(panel,"How to play",232,function() page=page=="Guide" and "Briefing" or "Guide" end,.67,.33)
+local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Briefing" or "Profile" end,0,.25)
+local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.25,.25)
+button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
+button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
 local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
 local hud=frame(gui,UDim2.new(1,-24,0,129),UDim2.fromOffset(12,12))
 Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,129)
@@ -134,6 +135,12 @@ local function draw()
  elseif page=="Locker" then
   subtitle.Text="COSMETIC LOCKER"
   copy.Text=string.format("Ion trail\n%d credits available. Bank salvage to earn more.",attr("credits") or 0)
+ elseif page == "Inventory" then
+  subtitle.Text = "ARTIFACT COLLECTION"
+  copy.Text = string.format(
+   "Phase Lens ×%d  •  Signal Archive ×%d\nFlux Compass ×%d  •  %d survey contracts",
+   attr("phaseLens") or 0, attr("signalArchive") or 0, attr("fluxCompass") or 0, attr("contracts") or 0
+  )
  elseif page=="Guide" then
   subtitle.Text="FIELD GUIDE"
   copy.Text="Recover crystals and activate three relays to unlock the vault. Bank two amber crystals at the contract gate for bonus credits."

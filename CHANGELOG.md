@@ -7,3 +7,7 @@ Created the staging deck and Meridian Array. Added shared expedition queue, crys
 ## Meridian Array survey update
 
 Added amber salvage, the Survey Bunker, named vault artifacts, extraction contracts and randomized expedition conditions. The HUD displays the current condition, contract progress and time until extraction.
+
+## Artifact collection
+
+Added the lobby artifact inventory and per-type profile counts. The inventory updates on extraction and also tracks completed survey contracts.
