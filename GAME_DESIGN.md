@@ -19,3 +19,6 @@ Banked score earns credits and XP. Each 100 XP grants a level. Cosmetics are ear
 
 ## Meridian Array survey update
 Six lab crystals per round are rare amber samples. Two more can be found in the Survey Bunker on the east perimeter. Cyan samples are worth 8 cargo and amber samples 18. The relay vault contains three named artifacts worth 35, 40 and 45. The optional survey contract adds 20 cargo at the designated gate when at least two amber samples are banked. Each run rolls either a wider reactor pulse or an early extraction window.
+
+## Party modes
+Solo, Duo and Squad queue separately on the current server. Parties stay together, and remaining team slots can be filled with other queue entries. Team sizes are one, two and four. Waiting players retain their queue position while another expedition is active. Salvage and extraction rewards still belong to individual operators.

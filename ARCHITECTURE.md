@@ -9,3 +9,5 @@ Artifact collection is keyed by stable IDs. An expedition keeps unbanked artifac
 Training uses a separate physical deck and per-player step attributes. Server-side prompts verify distance and step order. The training path never enters the expedition queue or invokes profile reward operations.
 
 ProfileData.luau maps to ServerScriptService.NullwakeProfileData. It normalizes legacy profile records and merges pending updates with per-session sequence receipts. Profile reads and saves retry up to three times. An unavailable profile blocks expedition entry until a successful retry. Receipts from inactive sessions are retained for seven days.
+
+NullwakeParty owns server-local membership and invitations. Queue entries snapshot party membership and are indexed by player for cancellation. The matcher packs compatible entries without splitting parties, compares the oldest ready team across modes, and gives every launched team a shared server-issued ID.

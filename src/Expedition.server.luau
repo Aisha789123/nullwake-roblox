@@ -1,6 +1,7 @@
 local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Profiles=require(script.Parent.NullwakeProfile)
+local Party = require(script.Parent.NullwakeParty)
 local world=workspace:WaitForChild("Nullwake")
 local remote=Instance.new("RemoteEvent")
 remote.Name="NullwakeAction"
@@ -9,7 +10,12 @@ local state=Instance.new("Folder")
 state.Name="NullwakeState"
 state.Parent=ReplicatedStorage
 local random=Random.new()
-local queue={}
+local queue = {}
+local queuedByPlayer = {}
+local removeQueueEntry
+local nextQueueSequence = 0
+local nextTeamId = 0
+local matchMode
 local active={}
 local lastAction={}
 local loot=world.Salvage:GetChildren()
@@ -56,9 +62,10 @@ local function publish()
  state:SetAttribute("Condition",conditionName)
  state:SetAttribute("ContractGate",requiredGate)
  state:SetAttribute("GateOpensAt",gateOpensAt)
- local count=0
- for _ in pairs(queue) do count+=1 end
- state:SetAttribute("Queued",count)
+ state:SetAttribute("MatchMode", matchMode)
+ local counts = {Solo = 0, Duo = 0, Squad = 0}
+ for _, entry in pairs(queue) do counts[entry.mode] += #entry.members end
+ for mode, count in pairs(counts) do state:SetAttribute("Queued" .. mode, count) end
 end
 local function sendProfile(player)
  local data=Profiles.get(player)
@@ -110,6 +117,7 @@ local function finish(player,reason,gateName)
  })
  sendProfile(player)
  attr(player,"Status","Lobby")
+ attr(player, "TeamId", nil)
  attr(player,"Cargo",0)
  attr(player,"Result",credited and reason or "Profile unavailable")
  attr(player,"Banked",credited and score or 0)
@@ -127,9 +135,15 @@ local function loadProfile(player)
 end
 
 local function setupPlayer(player)
+ attr(player, "Mode", "Solo")
  local function characterAdded(character)
   local humanoid=character:WaitForChild("Humanoid")
   humanoid.Died:Connect(function()
+   local queuedEntry = queuedByPlayer[player]
+   if queuedEntry then
+    removeQueueEntry(queuedEntry)
+    publish()
+   end
    if player:GetAttribute("NW_Status") == "Training" then
     attr(player, "Status", "Lobby")
     attr(player, "TrainingStep", nil)
@@ -146,9 +160,23 @@ local function setupPlayer(player)
 end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,player in ipairs(Players:GetPlayers()) do task.spawn(setupPlayer,player) end
+function removeQueueEntry(entry)
+ queue[entry.leader] = nil
+ for _, member in ipairs(entry.members) do
+  queuedByPlayer[member] = nil
+  if member.Parent then
+   attr(member, "Status", "Lobby")
+   attr(member, "QueuedMode", nil)
+  end
+ end
+end
+
 Players.PlayerRemoving:Connect(function(player)
- queue[player]=nil
+ local entry = queuedByPlayer[player]
+ if entry then removeQueueEntry(entry) end
+ Party.remove(player)
  active[player]=nil
+ publish()
  lastAction[player]=nil
  Profiles.close(player)
 end)
@@ -233,13 +261,61 @@ for _,part in ipairs(world.Gates:GetChildren()) do
   table.insert(doors,interaction)
  end
 end
+local function setNotice(player, notice)
+ attr(player, "PartyNotice", notice)
+end
+
 local function toggleQueue(player)
+ local entry = queuedByPlayer[player]
+ if entry then
+  removeQueueEntry(entry)
+  publish()
+  return
+ end
+
  local status = player:GetAttribute("NW_Status")
- if not Profiles.get(player) or (status ~= "Lobby" and status ~= "Queued") or phase == "Expedition" then return end
- queue[player]=not queue[player] and true or nil
- attr(player,"Status",queue[player] and "Queued" or "Lobby")
- attr(player,"Result",nil)
+ if status ~= "Lobby" or not Profiles.get(player) then return end
+ if Party.leader(player) ~= player then
+  setNotice(player, "The party leader chooses when to queue.")
+  return
+ end
+ local mode = player:GetAttribute("NW_Mode") or "Solo"
+ local members = Party.members(player)
+ if #members > Party.modes[mode] then
+  setNotice(player, "Select a mode that fits your party.")
+  return
+ end
+ for _, member in ipairs(members) do
+  local humanoid = member.Character and member.Character:FindFirstChildOfClass("Humanoid")
+  if member:GetAttribute("NW_Status") ~= "Lobby" or not Profiles.get(member) or not humanoid or humanoid.Health <= 0 then
+   setNotice(player, "Every party member must be ready in the lobby.")
+   return
+  end
+ end
+
+ nextQueueSequence += 1
+ entry = {leader = player, members = table.clone(members), mode = mode, sequence = nextQueueSequence}
+ queue[player] = entry
+ for _, member in ipairs(entry.members) do
+  queuedByPlayer[member] = entry
+  attr(member, "Status", "Queued")
+  attr(member, "QueuedMode", mode)
+  attr(member, "Result", nil)
+  setNotice(member, nil)
+ end
  publish()
+end
+
+local function pickMode()
+ local chosenMode, oldest
+ for _, mode in ipairs(Party.modeOrder) do
+  local teams = Party.formTeams(queue, mode)
+  if teams[1] and (not oldest or teams[1].sequence < oldest) then
+   chosenMode = mode
+   oldest = teams[1].sequence
+  end
+ end
+ return chosenMode
 end
 local stagingPortal=world.Staging:FindFirstChild("NULLWAKE")
 local stagingAnchor=Instance.new("Attachment",stagingPortal)
@@ -251,9 +327,6 @@ launch.RequiresLineOfSight=false
 launch.Parent=stagingAnchor
 launch.Triggered:Connect(function(player)
  if launch.Enabled and nearby(player,stagingAnchor.WorldPosition) then toggleQueue(player) end
-end)
-state:GetAttributeChangedSignal("Phase"):Connect(function()
- launch.Enabled=state:GetAttribute("Phase")~="Expedition"
 end)
 local function returnFromTraining(player, completed)
  attr(player, "Status", "Lobby")
@@ -285,7 +358,7 @@ trainingPrompt(training["Practice extraction"], "Extract", 2.5, function(player)
  if player:GetAttribute("NW_TrainingStep") == 2 then returnFromTraining(player, true) end
 end)
 
-remote.OnServerEvent:Connect(function(player,action)
+remote.OnServerEvent:Connect(function(player,action,target)
  local t=now()
  if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
  lastAction[player]=t
@@ -297,6 +370,17 @@ remote.OnServerEvent:Connect(function(player,action)
  if not profile then return end
  if action=="Queue" then
   toggleQueue(player)
+ elseif action == "SelectMode" and Party.modes[target] and player:GetAttribute("NW_Status") == "Lobby" then
+  attr(player, "Mode", target)
+  setNotice(player, nil)
+ elseif action == "Invite" and type(target) == "number" and target == target and math.abs(target) < 2^53 and target % 1 == 0 then
+  setNotice(player, Party.invite(player, Players:GetPlayerByUserId(target)))
+ elseif action == "AcceptParty" then
+  setNotice(player, Party.accept(player))
+ elseif action == "DeclineParty" then
+  setNotice(player, Party.decline(player))
+ elseif action == "LeaveParty" then
+  setNotice(player, Party.leave(player, false))
  elseif action == "Training" then
   local status = player:GetAttribute("NW_Status")
   if status == "Training" then
@@ -321,7 +405,7 @@ remote.OnServerEvent:Connect(function(player,action)
   end
  end
 end)
-local function begin()
+local function begin(teams)
  phase="Expedition"
  local startedAt = now()
  deadline = startedAt + 360
@@ -380,21 +464,23 @@ local function begin()
   item.Color=Color3.fromRGB(255,182,82)
   p.Enabled=true
  end
- local index=0
- for player in pairs(queue) do
-  local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
-  if humanoid and humanoid.Health>0 then
-   active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}}
-   attr(player, "Rare", 0)
-   attr(player,"Status","Expedition")
-   attr(player,"Cargo",0)
-   position(player,Vector3.new((index%8-3.5)*5,5,435))
-   index+=1
-  else
-   attr(player,"Status","Lobby")
+ local spawnIndex = 0
+ for _, team in ipairs(teams) do
+  nextTeamId += 1
+  for _, entry in ipairs(team.entries) do removeQueueEntry(entry) end
+  for _, player in ipairs(team.members) do
+   local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+   if humanoid and humanoid.Health > 0 then
+    active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}}
+    attr(player, "Rare", 0)
+    attr(player, "TeamId", nextTeamId)
+    attr(player, "Status", "Expedition")
+    attr(player, "Cargo", 0)
+    position(player, Vector3.new((spawnIndex % 8 - 3.5) * 5, 5, 435 + math.floor(spawnIndex / 8) * 5))
+    spawnIndex += 1
+   end
   end
  end
- table.clear(queue)
  publish()
 end
 local function endRound()
@@ -403,6 +489,7 @@ local function endRound()
  for _,p in pairs(switches) do p.Enabled=false end
  for _,p in ipairs(doors) do p.Enabled=false end
  phase="Lobby"
+ matchMode = nil
  gatesOpen=false
  deadline=0
  gateOpensAt = 0
@@ -416,15 +503,22 @@ end
 publish()
 while task.wait(.25) do
  local t=now()
- if phase=="Lobby" and next(queue) then
-  phase="Countdown"
-  deadline=t+12
-  publish()
- elseif phase=="Countdown" then
-  if not next(queue) then
-   endRound()
-  elseif t>=deadline then
-   begin()
+ if phase == "Lobby" and next(queue) then
+  matchMode = pickMode()
+  if matchMode then
+   phase = "Countdown"
+   deadline = t + 12
+   publish()
+  end
+ elseif phase == "Countdown" then
+  local teams = Party.formTeams(queue, matchMode)
+  if #teams == 0 then
+   phase = "Lobby"
+   matchMode = nil
+   deadline = 0
+   publish()
+  elseif t >= deadline then
+   begin(teams)
   end
  elseif phase=="Expedition" then
   if t>=deadline or not next(active) then

@@ -23,3 +23,6 @@ Added a lobby ranking of the top three players currently on the server by their 
 ## Profile storage resilience
 
 Added bounded retries, duplicate protection for retried saves, and a lobby recovery screen for unsuccessful profile loads.
+
+## Parties and mode queues
+Added party invitations, acceptance, decline and leaving, plus Solo, Duo and Squad matchmaking with in-server team fill.

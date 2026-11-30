@@ -28,3 +28,6 @@ Opened Profile and View server rankings in a Studio client. Verified the empty s
 
 ## Profile storage resilience
 Exercised the ProfileData module in Studio with legacy data and simulated storage errors. Checked that replaying an acknowledged batch does not grant credits or contracts twice, a later sequence applies once, separate sessions merge independently, retry delays are 1 then 2 seconds, and cancellation stops before calling storage. Verified the normal lobby profile and the recovery screen with a simulated unavailable state. The retry action restored the lobby in Studio. Live DataStore remains pending.
+
+## Parties and matchmaking
+Started a server with four Studio clients. Player1 invited Player2, who accepted. The party queued for Squad with Player3 and stayed waiting at three operators. Player4 filled the last slot and all four entered the same squad. The same premade party then entered Duo while the other clients remained in staging. Player3 joined Solo during the Duo expedition and entered after it ended. Expedition transitions for this pass were accelerated using test-only player deaths. A packing fixture also confirmed that the matcher skips a trio when it can complete a squad with two compatible pairs.

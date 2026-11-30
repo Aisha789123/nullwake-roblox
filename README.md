@@ -28,3 +28,6 @@ The project uses Roblox Studio, Luau, and Git. See [Game Design](GAME_DESIGN.md)
 ## Training deck
 
 In the lobby, click **Guide → Start training**. Recover the practice sample, then use the extraction terminal. Choose **Return to lobby** to leave early. Training carries no progression rewards.
+
+## Multiplayer queues
+Select **Mode** to cycle through Solo, Duo and Squad. Open **Party** to invite another operator in your server. The party leader queues the group. Duo and Squad matchmaking fill open spots with available operators from the same server.

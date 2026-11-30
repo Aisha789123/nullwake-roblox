@@ -57,13 +57,49 @@ local function button(parent,value,y,callback,x,width)
  b.Activated:Connect(callback)
  return b
 end
-local panel=frame(gui,UDim2.new(1,-24,0,292),UDim2.fromOffset(12,16))
-Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(360,292)
+local panel=frame(gui,UDim2.new(1,-24,0,341),UDim2.fromOffset(12,16))
+Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(360,341)
 local glyph=label(panel,"◈  EXPEDITION CONTROL",12,20,12,cyan,true)
 local title=label(panel,"NULLWAKE",32,47,34,white,true)
 local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
 local copy=label(panel,"",110,63,14,muted,false)
 local page="Briefing"
+local inviteTargetIndex = 1
+local selectedOperator
+local modeCycle = {Solo = "Duo", Duo = "Squad", Squad = "Solo"}
+local partyButton = button(panel, "Party", 277, function()
+ page = page == "Party" and "Briefing" or "Party"
+end, 0, .5)
+local modeButton = button(panel, "Mode: Solo", 277, function()
+ if page == "Party" then
+  inviteTargetIndex += 1
+ else
+  local current = player:GetAttribute("NW_Mode") or "Solo"
+  remote:FireServer("SelectMode", modeCycle[current])
+ end
+end, .5, .5)
+local partyPrimary = button(panel, "Invite", 181, function()
+ if player:GetAttribute("NW_PartyInvite") then
+  remote:FireServer("AcceptParty")
+ elseif selectedOperator then
+  remote:FireServer("Invite", selectedOperator.UserId)
+ end
+end, 0, .5)
+local partySecondary = button(panel, "Leave party", 181, function()
+ remote:FireServer(player:GetAttribute("NW_PartyInvite") and "DeclineParty" or "LeaveParty")
+end, .5, .5)
+local function getSelectedOperator()
+ local candidates = {}
+ for _, operator in ipairs(Players:GetPlayers()) do
+  if operator ~= player and operator:GetAttribute("NW_Status") == "Lobby" and not operator:GetAttribute("NW_PartyId") then
+   table.insert(candidates, operator)
+  end
+ end
+ table.sort(candidates, function(left, right) return left.UserId < right.UserId end)
+ if #candidates == 0 then return nil end
+ return candidates[(inviteTargetIndex - 1) % #candidates + 1]
+end
+
 local retryProfile = button(panel, "Retry profile", 181, function()
  remote:FireServer("RetryProfile")
 end)
@@ -152,6 +188,14 @@ local function draw()
  local remain=math.max(0,math.ceil((state:GetAttribute("Ends") or 0)-workspace:GetServerTimeNow()))
  local clock=string.format("%02d:%02d",math.floor(remain/60),remain%60)
  local gates=state:GetAttribute("Gates")
+ local mode = attr("Mode") or "Solo"
+ local queuedMode = attr("QueuedMode")
+ local partyId = attr("PartyId")
+ local partyLeader = attr("PartyLeader")
+ local invitation = attr("PartyInvite")
+ local partyOpen = page == "Party" and not training and not profileUnavailable
+ local phaseMode = state:GetAttribute("MatchMode")
+ local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
  panel.Visible=not active and not training
  hud.Visible=active or training
  contract.Visible=active
@@ -174,7 +218,16 @@ local function draw()
  local bonus = attr("ContractBonus") or 0
  if outcome == "Extracted" and bonus > 0 then earnings.Text ..= string.format("  •  +%d contract", bonus) end
  timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
- inventory.Text=string.format("CARGO  %d     /     RELAYS  %d OF 3",attr("Cargo") or 0,state:GetAttribute("Relays") or 0)
+ local teamId = attr("TeamId")
+ local teammates = 0
+ if active and teamId then
+  for _, operator in ipairs(Players:GetPlayers()) do
+   if operator ~= player and operator:GetAttribute("NW_TeamId") == teamId then teammates += 1 end
+  end
+ end
+ inventory.Text = string.format("CARGO %d  /  RELAYS %d OF 3  /  %s%s",
+  attr("Cargo") or 0, state:GetAttribute("Relays") or 0, phaseMode or "Solo",
+  teammates > 0 and (" +" .. teammates) or "")
  alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals inside the labs.")
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
@@ -182,17 +235,28 @@ local function draw()
   attr("Rare") or 0,
   state:GetAttribute("ContractGate") or ""
  )
- local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
+ local canQueue = status == "Queued" or (status == "Lobby" and (not partyLeader or partyLeader == player.UserId))
+ partyButton.Visible = not training and not profileUnavailable
+ partyButton.Text = invitation and "Party invitation" or (partyOpen and "Close party" or "Party")
+ modeButton.Visible = partyButton.Visible
+ modeButton.Active = status == "Lobby"
+ modeButton.Text = partyOpen and "Next operator" or ("Mode: " .. mode)
+ if partyOpen then selectedOperator = getSelectedOperator() end
+ partyPrimary.Visible = partyOpen and (invitation ~= nil or (selectedOperator ~= nil and (not partyLeader or partyLeader == player.UserId)))
+ partyPrimary.Text = invitation and "Accept invitation" or "Invite operator"
+ partySecondary.Visible = partyOpen and (invitation ~= nil or partyId ~= nil)
+ partySecondary.Text = invitation and "Decline" or "Leave party"
  trainingButton.Visible = page == "Guide" and status == "Lobby"
  rankingsButton.Visible = not training and not profileUnavailable and (page == "Profile" or page == "Rankings")
  rankingsButton.Text = page == "Rankings" and "Back to profile" or "View server rankings"
  retryProfile.Visible = profileUnavailable
- play.Visible = not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
+ play.Visible = not partyOpen and not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
  profile.Visible = not training and not profileUnavailable
  shop.Visible = not training and not profileUnavailable
  play.Active=canQueue
  play.TextColor3=canQueue and cyan or muted
- play.Text=status=="Queued" and ("Leave queue  /  "..clock) or (canQueue and "Queue expedition" or (phase=="Expedition" and "Expedition in progress" or "Connecting"))
+ play.Text = status == "Queued" and ("Leave " .. (queuedMode or mode) .. " queue" .. (showCountdown and ("  /  " .. clock) or ""))
+  or (canQueue and ("Queue " .. mode .. " expedition") or (partyLeader and "Party leader queues" or "Connecting"))
  inventoryButton.Visible = not training and not profileUnavailable
  guideButton.Visible = not training and not profileUnavailable
  ion.Visible=not profileUnavailable and not training and page=="Locker"
@@ -209,6 +273,17 @@ local function draw()
  if profileUnavailable then
   subtitle.Text = "PROFILE UNAVAILABLE"
   copy.Text = "Your profile could not be loaded. Retry to reconnect before starting an expedition."
+ elseif partyOpen then
+  subtitle.Text = "PARTY  /  " .. tostring(attr("PartySize") or 1) .. " OF 4"
+  local sender = invitation and Players:GetPlayerByUserId(invitation)
+  local notice = attr("PartyNotice")
+  if sender then
+   copy.Text = sender.DisplayName .. " invited you to a party."
+  elseif selectedOperator and (not partyLeader or partyLeader == player.UserId) then
+   copy.Text = "Invite " .. selectedOperator.DisplayName .. (notice and ("\n" .. notice) or "")
+  else
+   copy.Text = notice or (partyId and "The party leader selects a mode and queues the group." or "No available operators in this server.")
+  end
  elseif page == "Rankings" then
   subtitle.Text = "SERVER RANKINGS  /  BEST CARGO"
   copy.Text = getRankingText()
@@ -229,7 +304,10 @@ local function draw()
   copy.Text="Recover crystals and activate three relays to unlock the vault. Bank two amber crystals at the contract gate for bonus credits."
  else
   subtitle.Text="MERIDIAN ARRAY"
-  copy.Text=string.format("Enter. Discover. Survive. Escape.\nShared expedition  /  %d queued",state:GetAttribute("Queued") or 0)
+  local queueLabel = queuedMode or mode
+  local notice = attr("PartyNotice")
+  copy.Text = string.format("%s  /  %d in queue%s", queueLabel, state:GetAttribute("Queued" .. queueLabel) or 0,
+   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or "\nEnter. Discover. Survive. Escape."))
  end
 end
 draw()
