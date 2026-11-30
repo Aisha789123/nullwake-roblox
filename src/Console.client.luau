@@ -69,11 +69,12 @@ local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Br
 local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.34,.33)
 local guide=button(panel,"How to play",232,function() page=page=="Guide" and "Briefing" or "Guide" end,.67,.33)
 local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
-local hud=frame(gui,UDim2.new(1,-24,0,103),UDim2.fromOffset(12,12))
-Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,103)
+local hud=frame(gui,UDim2.new(1,-24,0,129),UDim2.fromOffset(12,12))
+Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,129)
 local timer=label(hud,"",8,29,22,cyan,true)
 local inventory=label(hud,"",37,25,15,white,true)
 local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
+local contract = label(hud, "", 91, 33, 12, violet, true)
 local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
 result.AnchorPoint=Vector2.new(.5,.5)
 Instance.new("UISizeConstraint",result).MaxSize=Vector2.new(370,145)
@@ -106,9 +107,17 @@ local function draw()
  summary.Text=outcome or ""
  local score=attr("Banked") or 0
  earnings.Text=outcome=="Extracted" and string.format("%d credits   •   %d XP",score,score*2) or "Unbanked cargo lost."
- timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0,remain-300).."s")
+ local bonus = attr("ContractBonus") or 0
+ if outcome == "Extracted" and bonus > 0 then earnings.Text ..= string.format("  •  +%d contract", bonus) end
+ timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
  inventory.Text=string.format("CARGO  %d     /     RELAYS  %d OF 3",attr("Cargo") or 0,state:GetAttribute("Relays") or 0)
  alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals inside the labs.")
+ contract.Text = string.format(
+  "%s  •  CONTRACT: %d/2 AMBER → %s",
+  state:GetAttribute("Condition") or "",
+  attr("Rare") or 0,
+  state:GetAttribute("ContractGate") or ""
+ )
  local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
  play.Visible=page~="Locker"
  play.Active=canQueue
@@ -127,7 +136,7 @@ local function draw()
   copy.Text=string.format("Ion trail\n%d credits available. Bank salvage to earn more.",attr("credits") or 0)
  elseif page=="Guide" then
   subtitle.Text="FIELD GUIDE"
-  copy.Text="Recover lab crystals. Activate three relays for the artifact vault. Shelter from reactor pulses, then hold Extract at either gate."
+  copy.Text="Recover crystals and activate three relays to unlock the vault. Bank two amber crystals at the contract gate for bonus credits."
  else
   subtitle.Text="MERIDIAN ARRAY"
   copy.Text=string.format("Enter. Discover. Survive. Escape.\nShared expedition  /  %d queued",state:GetAttribute("Queued") or 0)

@@ -20,6 +20,20 @@ local deadline=0
 local relayCount=0
 local gatesOpen=false
 local hazard=""
+local conditionName = ""
+local requiredGate = ""
+local gateOpensAt = 0
+local pulseWidth = 50
+local RARE_TARGET = 2
+local CONTRACT_BONUS = 20
+local commonColor = Color3.fromRGB(67, 242, 226)
+local rareColor = Color3.fromRGB(255, 163, 77)
+local salvageCache = world:FindFirstChild("Survey Bunker")
+if salvageCache then
+ for _, item in ipairs(salvageCache:GetChildren()) do
+  if item:GetAttribute("CacheSalvage") then table.insert(loot, item) end
+ end
+end
 local nextPulse=0
 local pulseAt=0
 local pulsePanels={}
@@ -39,6 +53,9 @@ local function publish()
  state:SetAttribute("Relays",relayCount)
  state:SetAttribute("Gates",gatesOpen)
  state:SetAttribute("Hazard",hazard)
+ state:SetAttribute("Condition",conditionName)
+ state:SetAttribute("ContractGate",requiredGate)
+ state:SetAttribute("GateOpensAt",gateOpensAt)
  local count=0
  for _ in pairs(queue) do count+=1 end
  state:SetAttribute("Queued",count)
@@ -73,17 +90,21 @@ local function position(player,destination)
  local character=player.Character
  if character then character:PivotTo(CFrame.new(destination)) end
 end
-local function finish(player,reason)
+local function finish(player,reason,gateName)
  local run=active[player]
  if not run then return end
  active[player]=nil
- local score=reason=="Extracted" and run.score or 0
+ local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
+ local score = reason == "Extracted" and run.score or 0
+ if contractCompleted then score += CONTRACT_BONUS end
  local credited=reason~="Extracted" or Profiles.change(player,{kind="bank",score=score,artifacts=run.artifacts})
  sendProfile(player)
  attr(player,"Status","Lobby")
  attr(player,"Cargo",0)
  attr(player,"Result",credited and reason or "Profile unavailable")
  attr(player,"Banked",credited and score or 0)
+ attr(player,"ContractBonus",credited and contractCompleted and CONTRACT_BONUS or 0)
+ attr(player,"Rare",0)
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
 end
@@ -139,14 +160,20 @@ local function prompt(part,action,hold,callback,anchor)
 end
 local stock={}
 for _,part in ipairs(loot) do
- local artifact=part.Name=="Artifact"
+ local artifact = part.Name == "Artifact"
  local p=prompt(part,"Recover",artifact and 1.5 or .35,function(player,interaction)
   if artifact and relayCount<#relays then return end
   interaction.Enabled=false
   part.Transparency=1
   local run=active[player]
-  run.score+=artifact and 35 or 8
-  run.artifacts+=artifact and 1 or 0
+  local tier = part:GetAttribute("SalvageTier")
+  local value = part:GetAttribute("SalvageValue") or 8
+  run.score += value
+  if artifact then run.artifacts += 1 end
+  if tier == "Rare" then
+   run.rare += 1
+   attr(player, "Rare", run.rare)
+  end
   attr(player,"Cargo",run.score)
  end)
  p.Enabled=false
@@ -175,7 +202,7 @@ for _,part in ipairs(world.Gates:GetChildren()) do
   anchor.Position=Vector3.new(0,4,part.Name=="NORTH GATE" and 6 or -6)
   anchor.Parent=part
   local interaction=prompt(part,"Extract",2.5,function(player)
-   if gatesOpen then finish(player,"Extracted") end
+   if gatesOpen then finish(player,"Extracted",part.Name) end
   end,anchor)
   interaction.Enabled=false
   table.insert(doors,interaction)
@@ -226,15 +253,46 @@ remote.OnServerEvent:Connect(function(player,action)
 end)
 local function begin()
  phase="Expedition"
- deadline=now()+360
- nextPulse=now()+random:NextInteger(28,40)
+ local startedAt = now()
+ deadline = startedAt + 360
+ local unstable = random:NextInteger(1, 2) == 1
+ conditionName = unstable and "WIDE REACTOR PULSES" or "EARLY EXTRACTION"
+ pulseWidth = unstable and 63 or 50
+ gateOpensAt = startedAt + (unstable and 60 or 45)
+ requiredGate = random:NextInteger(1, 2) == 1 and "NORTH GATE" or "SOUTH GATE"
+ nextPulse = startedAt + random:NextInteger(28, 40)
  relayCount=0
  gatesOpen=false
  hazard=""
- for item,p in pairs(stock) do
-  local available=item.Name~="Artifact" and random:NextNumber()<.84
-  item.Transparency=available and 0 or 1
-  p.Enabled=available
+ local crystals = {}
+ for _, item in ipairs(loot) do
+  if item.Name == "Crystal" and not item:GetAttribute("CacheSalvage") then table.insert(crystals, item) end
+ end
+ for index = #crystals, 2, -1 do
+  local swapIndex = random:NextInteger(1, index)
+  crystals[index], crystals[swapIndex] = crystals[swapIndex], crystals[index]
+ end
+ local rareCrystals = {}
+ for index = 1, math.min(6, #crystals) do rareCrystals[crystals[index]] = true end
+ local artifactNames = {"Phase Lens", "Signal Archive", "Flux Compass"}
+ local artifactIndex = 0
+ for _, item in ipairs(loot) do
+  local itemPrompt = stock[item]
+  local available = false
+  if item.Name == "Artifact" then
+   artifactIndex += 1
+   itemPrompt.ObjectText = artifactNames[artifactIndex] or "Array artifact"
+   item:SetAttribute("SalvageValue", 30 + artifactIndex * 5)
+  else
+   local isRare = rareCrystals[item] or item:GetAttribute("CacheSalvage") == true
+   available = isRare or random:NextNumber() < .84
+   item.Color = isRare and rareColor or commonColor
+   item:SetAttribute("SalvageTier", isRare and "Rare" or "Common")
+   item:SetAttribute("SalvageValue", isRare and 18 or 8)
+   itemPrompt.ObjectText = isRare and "Amber crystal · +18" or "Cyan crystal · +8"
+  end
+  item.Transparency = available and 0 or 1
+  itemPrompt.Enabled = available
  end
  for item,p in pairs(switches) do
   item.Color=Color3.fromRGB(255,182,82)
@@ -244,7 +302,8 @@ local function begin()
  for player in pairs(queue) do
   local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
   if humanoid and humanoid.Health>0 then
-   active[player]={score=0,artifacts=0}
+   active[player] = {score = 0, artifacts = 0, rare = 0}
+   attr(player, "Rare", 0)
    attr(player,"Status","Expedition")
    attr(player,"Cargo",0)
    position(player,Vector3.new((index%8-3.5)*5,5,435))
@@ -264,6 +323,9 @@ local function endRound()
  phase="Lobby"
  gatesOpen=false
  deadline=0
+ gateOpensAt = 0
+ conditionName = ""
+ requiredGate = ""
  hazard=""
  pulseAt=0
  signal(false)
@@ -286,7 +348,7 @@ while task.wait(.25) do
   if t>=deadline or not next(active) then
    endRound()
   else
-   if not gatesOpen and deadline-t<=300 then
+   if not gatesOpen and t >= gateOpensAt then
     gatesOpen=true
     for _,p in ipairs(doors) do p.Enabled=true end
     publish()
@@ -301,7 +363,7 @@ while task.wait(.25) do
      local char=player.Character
      local root=char and char:FindFirstChild("HumanoidRootPart")
      local humanoid=char and char:FindFirstChildOfClass("Humanoid")
-     if root and humanoid and math.abs(root.Position.X)<50 and math.abs(root.Position.Z-480)<53 then
+     if root and humanoid and math.abs(root.Position.X)<pulseWidth and math.abs(root.Position.Z-480)<53 then
       humanoid:TakeDamage(45)
      end
     end

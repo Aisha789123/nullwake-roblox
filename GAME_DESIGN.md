@@ -16,3 +16,6 @@ Queue from the staging deck. A 12-second countdown admits everyone queued in the
 
 ## Progression
 Banked score earns credits and XP. Each 100 XP grants a level. Cosmetics are earned with credits. Multiplayer scoring is individual, while relays are shared. The first release target is public-server co-op competition, with parties, premade modes and rankings subject to later validation.
+
+## Meridian Array survey update
+Six lab crystals per round are rare amber samples. Two more can be found in the Survey Bunker on the east perimeter. Cyan samples are worth 8 cargo and amber samples 18. The relay vault contains three named artifacts worth 35, 40 and 45. The optional survey contract adds 20 cargo at the designated gate when at least two amber samples are banked. Each run rolls either a wider reactor pulse or an early extraction window.

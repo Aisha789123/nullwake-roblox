@@ -3,3 +3,7 @@
 ## Local expedition milestone
 
 Created the staging deck and Meridian Array. Added shared expedition queue, crystal and artifact recovery, three relays, reactor pulses, two extraction points, results and rewards, profile summaries, and the Ion Trail locker item. Raised extraction prompts to eye level after playtest feedback.
+
+## Meridian Array survey update
+
+Added amber salvage, the Survey Bunker, named vault artifacts, extraction contracts and randomized expedition conditions. The HUD displays the current condition, contract progress and time until extraction.

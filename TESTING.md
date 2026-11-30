@@ -13,3 +13,6 @@ Studio test scripts positioned characters and inspected state. Interactions used
 
 ## Pending
 Live DataStore persistence and reconnects, device and controller layouts, performance profiling, round timeout, long-running load tests, and private release validation.
+
+## Meridian Array survey update
+A single-client Studio run verified six field amber crystals and two bunker samples, collected both bunker samples for 36 cargo, and extracted at the designated north gate for 56 credits and 112 XP including the 20-cargo contract bonus. The Early Extraction condition was observed. A Studio capture recorded the bunker and contract HUD.
