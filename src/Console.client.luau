@@ -64,8 +64,60 @@ local title=label(panel,"NULLWAKE",32,47,34,white,true)
 local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
 local copy=label(panel,"",110,63,14,muted,false)
 local page="Briefing"
+local rankingsButton = button(panel, "View server rankings", 181, function()
+ page = page == "Rankings" and "Profile" or "Rankings"
+end)
+local rankingDirty = true
+local rankConnections = {}
+local rankingText = "No extractions recorded on this server."
+local function invalidateRankings()
+ rankingDirty = true
+end
+
+local function watchRankings(crewMember)
+ rankConnections[crewMember] = {
+  crewMember:GetAttributeChangedSignal("NW_best"):Connect(invalidateRankings),
+  crewMember:GetAttributeChangedSignal("NW_extracts"):Connect(invalidateRankings),
+ }
+ invalidateRankings()
+end
+
+Players.PlayerAdded:Connect(watchRankings)
+Players.PlayerRemoving:Connect(function(crewMember)
+ for _, connection in ipairs(rankConnections[crewMember] or {}) do connection:Disconnect() end
+ rankConnections[crewMember] = nil
+ invalidateRankings()
+end)
+for _, crewMember in ipairs(Players:GetPlayers()) do watchRankings(crewMember) end
+
+local function getRankingText()
+ if not rankingDirty then return rankingText end
+ rankingDirty = false
+ local entries = {}
+ for crewMember in pairs(rankConnections) do
+  local extractions = crewMember:GetAttribute("NW_extracts") or 0
+  if extractions > 0 then
+   table.insert(entries, {
+    player = crewMember, score = crewMember:GetAttribute("NW_best") or 0, extractions = extractions,
+   })
+  end
+ end
+ table.sort(entries, function(left, right)
+  if left.score ~= right.score then return left.score > right.score end
+  if left.extractions ~= right.extractions then return left.extractions > right.extractions end
+  return left.player.UserId < right.player.UserId
+ end)
+ local lines = {}
+ for index = 1, math.min(3, #entries) do
+  local entry = entries[index]
+  table.insert(lines, string.format("%d. %s  ·  %d cargo", index, entry.player.DisplayName, entry.score))
+ end
+ rankingText = #lines > 0 and table.concat(lines, "\n") or "No extractions recorded on this server."
+ return rankingText
+end
+
 local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
-local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Briefing" or "Profile" end,0,.25)
+local profile=button(panel,"Profile",232,function() page=(page=="Profile" or page=="Rankings") and "Briefing" or "Profile" end,0,.25)
 local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.25,.25)
 local inventoryButton = button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
 local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
@@ -128,7 +180,9 @@ local function draw()
  )
  local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
  trainingButton.Visible = page == "Guide" and status == "Lobby"
- play.Visible = not training and not trainingButton.Visible and page ~= "Locker"
+ rankingsButton.Visible = not training and (page == "Profile" or page == "Rankings")
+ rankingsButton.Text = page == "Rankings" and "Back to profile" or "View server rankings"
+ play.Visible = not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
  profile.Visible = not training
  shop.Visible = not training
  play.Active=canQueue
@@ -147,7 +201,10 @@ local function draw()
   inventory.Text = recovered and "2 / 2    PRACTICE EXTRACTION" or "1 / 2    RECOVER A SAMPLE"
   alert.Text = recovered and "Hold Extract at the far terminal." or "Approach the cyan sample and hold Recover."
  end
- if page=="Profile" then
+ if page == "Rankings" then
+  subtitle.Text = "SERVER RANKINGS  /  BEST CARGO"
+  copy.Text = getRankingText()
+ elseif page=="Profile" then
   subtitle.Text="OPERATOR PROFILE"
   copy.Text=string.format("Level %d  •  %d XP  •  %d credits\n%d extractions  •  %d artifacts  •  best cargo %d",1+math.floor((attr("xp") or 0)/100),attr("xp") or 0,attr("credits") or 0,attr("extracts") or 0,attr("artifacts") or 0,attr("best") or 0)
  elseif page=="Locker" then

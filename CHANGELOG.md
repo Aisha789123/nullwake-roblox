@@ -15,3 +15,7 @@ Added the lobby artifact inventory and per-type profile counts. The inventory up
 ## Training deck
 
 Added an interactive two-step lobby tutorial with sample recovery, practice extraction, and an early return button.
+
+## Server rankings
+
+Added a lobby ranking of the top three players currently on the server by their best banked haul. Total extractions break score ties.

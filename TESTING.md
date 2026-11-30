@@ -22,3 +22,6 @@ A new Studio run synchronized all three relays and checked the three artifact va
 
 ## Training deck
 Clicked Guide and Start training in Studio. Recovered the practice sample, used the practice extraction control, and verified return to staging and zero XP or credits. Reopening training reset the tutorial to step one. Tested the revised compact HUD in the narrow Studio viewport and clicked Return to lobby.
+
+## Server rankings
+Opened Profile and View server rankings in a Studio client. Verified the empty state, then replicated a test profile with one extraction and 72 best cargo. The open view refreshed and showed the player in first place. This update was exercised with one connected client; multi-player ordering was reviewed in code.
