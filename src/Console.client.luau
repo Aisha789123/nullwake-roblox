@@ -162,12 +162,13 @@ local inventoryButton = button(panel, "Inventory", 232, function() page = page =
 local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
 local trainingButton = button(panel, "Start training", 181, function() remote:FireServer("Training") end)
 local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
-local hud=frame(gui,UDim2.new(1,-24,0,129),UDim2.fromOffset(12,12))
-Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,129)
+local hud=frame(gui,UDim2.new(1,-24,0,153),UDim2.fromOffset(12,12))
+Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,153)
 local timer=label(hud,"",8,29,22,cyan,true)
 local inventory=label(hud,"",37,25,15,white,true)
 local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
 local contract = label(hud, "", 91, 33, 12, violet, true)
+local signal = label(hud, "", 120, 29, 12, violet, true)
 local exitTraining = button(hud, "Return to lobby", 92, function() remote:FireServer("Training") end)
 exitTraining.Size = UDim2.new(1, -28, 0, 30)
 local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
@@ -199,6 +200,8 @@ local function draw()
  panel.Visible=not active and not training
  hud.Visible=active or training
  contract.Visible=active
+ signal.Visible = active
+ hud.Size = UDim2.new(1, -24, 0, training and 129 or 153)
  exitTraining.Visible=training
  local outcome=attr("Result")
  result.Visible=outcome~=nil and not active
@@ -217,6 +220,8 @@ local function draw()
  if outcome == "Training complete" then earnings.Text = "You recovered a sample and used the extraction control." end
  local bonus = attr("ContractBonus") or 0
  if outcome == "Extracted" and bonus > 0 then earnings.Text ..= string.format("  •  +%d contract", bonus) end
+ local signalBonus = attr("SignalBonus") or 0
+ if outcome == "Extracted" and signalBonus > 0 then earnings.Text ..= string.format("  •  +%d signal", signalBonus) end
  timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
  local teamId = attr("TeamId")
  local teammates = 0
@@ -235,6 +240,17 @@ local function draw()
   attr("Rare") or 0,
   state:GetAttribute("ContractGate") or ""
  )
+ local signalProgress = attr("SignalProgress") or 0
+ local signalRequired = attr("SignalRequired") or 1
+ local signalExpires = attr("SignalExpires")
+ if signalProgress == signalRequired then
+  signal.Text = "REPEATERS CALIBRATED  /  +15 IF EXTRACTED"
+ elseif signalExpires then
+  signal.Text = string.format("REPEATERS  %d/%d  /  %ds TO SYNC", signalProgress, signalRequired,
+   math.max(0, math.ceil(signalExpires - workspace:GetServerTimeNow())))
+ else
+  signal.Text = string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
+ end
  local canQueue = status == "Queued" or (status == "Lobby" and (not partyLeader or partyLeader == player.UserId))
  partyButton.Visible = not training and not profileUnavailable
  partyButton.Text = invitation and "Party invitation" or (partyOpen and "Close party" or "Party")

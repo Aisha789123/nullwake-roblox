@@ -26,3 +26,6 @@ Added bounded retries, duplicate protection for retried saves, and a lobby recov
 
 ## Parties and mode queues
 Added party invitations, acceptance, decline and leaving, plus Solo, Duo and Squad matchmaking with in-server team fill.
+
+## Signal repeaters
+Added two optional calibration stations with a timed cooperative challenge and an extraction-only reward.

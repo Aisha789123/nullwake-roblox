@@ -13,9 +13,13 @@ local random=Random.new()
 local queue = {}
 local queuedByPlayer = {}
 local removeQueueEntry
+local removeQueueEntry
 local nextQueueSequence = 0
 local nextTeamId = 0
 local matchMode
+local signalChallenges = {}
+local SIGNAL_BONUS = 15
+local PAIR_WINDOW = 40
 local active={}
 local lastAction={}
 local loot=world.Salvage:GetChildren()
@@ -108,6 +112,9 @@ local function finish(player,reason,gateName)
  local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
  if contractCompleted then score += CONTRACT_BONUS end
+ local signalChallenge = signalChallenges[run.teamId]
+ local signalCompleted = reason == "Extracted" and signalChallenge and signalChallenge.completed
+ if signalCompleted then score += SIGNAL_BONUS end
  local credited=reason~="Extracted" or Profiles.change(player,{
   kind = "bank",
   score = score,
@@ -122,6 +129,10 @@ local function finish(player,reason,gateName)
  attr(player,"Result",credited and reason or "Profile unavailable")
  attr(player,"Banked",credited and score or 0)
  attr(player,"ContractBonus",credited and contractCompleted and CONTRACT_BONUS or 0)
+ attr(player, "SignalBonus", credited and signalCompleted and SIGNAL_BONUS or 0)
+ attr(player, "SignalProgress", nil)
+ attr(player, "SignalRequired", nil)
+ attr(player, "SignalExpires", nil)
  attr(player,"Rare",0)
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
@@ -232,6 +243,44 @@ for _,part in ipairs(loot) do
  p.Enabled=false
  stock[part]=p
 end
+local function publishSignal(teamId, challenge)
+ for player, run in pairs(active) do
+  if run.teamId == teamId then
+   attr(player, "SignalProgress", challenge.count)
+   attr(player, "SignalRequired", challenge.required)
+   attr(player, "SignalExpires", challenge.expiration)
+  end
+ end
+end
+
+local signalStations = workspace.Nullwake:WaitForChild("Signal Stations")
+for _, station in ipairs(signalStations:GetChildren()) do
+ local interaction = prompt(station.Console, "Calibrate", 1.2, function(player)
+  local teamId = active[player].teamId
+  local challenge = signalChallenges[teamId]
+  if challenge.completed then return end
+  local timestamp = now()
+  if challenge.expiration and timestamp >= challenge.expiration then
+   challenge.operators = {}
+   challenge.stations = {}
+   challenge.count = 0
+   challenge.expiration = nil
+  end
+  if challenge.operators[player] or challenge.stations[station] then return end
+  challenge.operators[player] = true
+  challenge.stations[station] = true
+  challenge.count += 1
+  challenge.completed = challenge.count == challenge.required
+  if challenge.completed then
+   challenge.expiration = nil
+  else
+   challenge.expiration = challenge.expiration or timestamp + PAIR_WINDOW
+  end
+  publishSignal(teamId, challenge)
+ end)
+ interaction.ObjectText = station.Name
+end
+
 local switches={}
 for _,part in ipairs(relays) do
  local p=prompt(part,"Synchronize",1.5,function(_,interaction)
@@ -467,13 +516,17 @@ local function begin(teams)
  local spawnIndex = 0
  for _, team in ipairs(teams) do
   nextTeamId += 1
+  signalChallenges[nextTeamId] = {required = math.min(2, #team.members), count = 0, operators = {}, stations = {}}
   for _, entry in ipairs(team.entries) do removeQueueEntry(entry) end
   for _, player in ipairs(team.members) do
    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
    if humanoid and humanoid.Health > 0 then
-    active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}}
+    active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}, teamId = nextTeamId}
     attr(player, "Rare", 0)
     attr(player, "TeamId", nextTeamId)
+    attr(player, "SignalProgress", 0)
+    attr(player, "SignalRequired", signalChallenges[nextTeamId].required)
+    attr(player, "SignalExpires", nil)
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
     position(player, Vector3.new((spawnIndex % 8 - 3.5) * 5, 5, 435 + math.floor(spawnIndex / 8) * 5))
@@ -485,6 +538,7 @@ local function begin(teams)
 end
 local function endRound()
  for player in pairs(active) do finish(player,"Window expired") end
+ table.clear(signalChallenges)
  for p in pairs(stock) do stock[p].Enabled=false end
  for _,p in pairs(switches) do p.Enabled=false end
  for _,p in ipairs(doors) do p.Enabled=false end
@@ -521,6 +575,15 @@ while task.wait(.25) do
    begin(teams)
   end
  elseif phase=="Expedition" then
+  for teamId, challenge in pairs(signalChallenges) do
+   if not challenge.completed and challenge.expiration and t >= challenge.expiration then
+    challenge.operators = {}
+    challenge.stations = {}
+    challenge.count = 0
+    challenge.expiration = nil
+    publishSignal(teamId, challenge)
+   end
+  end
   if t>=deadline or not next(active) then
    endRound()
   else

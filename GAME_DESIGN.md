@@ -22,3 +22,6 @@ Six lab crystals per round are rare amber samples. Two more can be found in the 
 
 ## Party modes
 Solo, Duo and Squad queue separately on the current server. Parties stay together, and remaining team slots can be filled with other queue entries. Team sizes are one, two and four. Waiting players retain their queue position while another expedition is active. Salvage and extraction rewards still belong to individual operators.
+
+## Signal repeaters
+The east and west repeater stations offer a 15-cargo extraction bonus. A solo operator calibrates either station. A duo or squad needs two distinct operators at separate stations within 40 seconds. Every surviving operator on that team can bank the bonus by extracting.

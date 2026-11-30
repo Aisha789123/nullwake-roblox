@@ -31,3 +31,6 @@ Exercised the ProfileData module in Studio with legacy data and simulated storag
 
 ## Parties and matchmaking
 Started a server with four Studio clients. Player1 invited Player2, who accepted. The party queued for Squad with Player3 and stayed waiting at three operators. Player4 filled the last slot and all four entered the same squad. The same premade party then entered Duo while the other clients remained in staging. Player3 joined Solo during the Duo expedition and entered after it ended. Expedition transitions for this pass were accelerated using test-only player deaths. A packing fixture also confirmed that the matcher skips a trio when it can complete a squad with two compatible pairs.
+
+## Signal repeaters
+Two independent Studio clients queued in Duo and were matched together. After staging them on the accessible sides of the east and west repeaters, each client held Calibrate at its station. Both clients reached 2/2 with no remaining synchronization timer. One extracted through South Gate and banked 15 credits and 30 XP. The teammate who died received no bonus. Captured the completed HUD at West Repeater. Solo calibration and expiry still need dedicated playtests.
