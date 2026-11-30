@@ -13,7 +13,6 @@ local random=Random.new()
 local queue = {}
 local queuedByPlayer = {}
 local removeQueueEntry
-local removeQueueEntry
 local nextQueueSequence = 0
 local nextTeamId = 0
 local matchMode
@@ -22,9 +21,26 @@ local SIGNAL_BONUS = 15
 local PAIR_WINDOW = 40
 local active={}
 local lastAction={}
-local loot=world.Salvage:GetChildren()
-local relays=world.Relays:GetChildren()
-local doors={}
+local glacier = world:WaitForChild("Glacier Relay")
+local maps = {
+ {
+  name = "Meridian Array", loot = world.Salvage:GetChildren(), relays = world.Relays:GetChildren(),
+  gates = world.Gates, repeaters = world["Signal Stations"], terrain = world.Meridian,
+  spawn = Vector3.new(0, 5, 435), hazardCenter = Vector3.new(0, 0, 480),
+  normalWidth = 50, wideWidth = 63, hazardDepth = 53, hazardDamage = 45,
+  hazardName = "REACTOR PULSE", wideCondition = "WIDE REACTOR PULSES",
+ },
+ {
+  name = "Glacier Relay", loot = glacier.Salvage:GetChildren(), relays = glacier.Relays:GetChildren(),
+  gates = glacier.Gates, repeaters = glacier["Signal Stations"], terrain = glacier.Terrain,
+  spawn = Vector3.new(450, 5, 415), hazardCenter = Vector3.new(450, 0, 480),
+  normalWidth = 28, wideWidth = 39, hazardDepth = 68, hazardDamage = 38,
+  hazardName = "CRYOGENIC SURGE", wideCondition = "WIDE CRYOGENIC SURGES",
+ },
+}
+local mapCursor = 1
+local activeMap
+local loot, relays, stock, switches, doors
 local phase="Lobby"
 local deadline=0
 local relayCount=0
@@ -41,17 +57,19 @@ local rareColor = Color3.fromRGB(255, 163, 77)
 local salvageCache = world:FindFirstChild("Survey Bunker")
 if salvageCache then
  for _, item in ipairs(salvageCache:GetChildren()) do
-  if item:GetAttribute("CacheSalvage") then table.insert(loot, item) end
+  if item:GetAttribute("CacheSalvage") then table.insert(maps[1].loot, item) end
  end
 end
 local nextPulse=0
 local pulseAt=0
-local pulsePanels={}
-for _,part in ipairs(world.Meridian:GetChildren()) do
- if part.Name=="Reactor signal" then table.insert(pulsePanels,part) end
+for _, map in ipairs(maps) do
+ map.pulsePanels = {}
+ for _, part in ipairs(map.terrain:GetChildren()) do
+  if part.Name == "Reactor signal" then table.insert(map.pulsePanels, part) end
+ end
 end
 local function signal(activePulse)
- for _,part in ipairs(pulsePanels) do
+ for _,part in ipairs(activeMap.pulsePanels) do
   part.Color=activePulse and Color3.fromRGB(255,76,83) or Color3.fromRGB(255,182,82)
  end
 end
@@ -67,6 +85,8 @@ local function publish()
  state:SetAttribute("ContractGate",requiredGate)
  state:SetAttribute("GateOpensAt",gateOpensAt)
  state:SetAttribute("MatchMode", matchMode)
+ state:SetAttribute("MapName", (activeMap or maps[mapCursor]).name)
+ state:SetAttribute("RelayTarget", #(activeMap or maps[mapCursor]).relays)
  local counts = {Solo = 0, Duo = 0, Squad = 0}
  for _, entry in pairs(queue) do counts[entry.mode] += #entry.members end
  for mode, count in pairs(counts) do state:SetAttribute("Queued" .. mode, count) end
@@ -205,7 +225,7 @@ local function nearby(player,position)
  local humanoid=character and character:FindFirstChildOfClass("Humanoid")
  return root and humanoid and humanoid.Health>0 and (root.Position-position).Magnitude<=13
 end
-local function prompt(part,action,hold,callback,anchor)
+local function prompt(part,action,hold,callback,anchor,map)
  local p=Instance.new("ProximityPrompt")
  p.ActionText=action
  p.ObjectText=part.Name
@@ -214,12 +234,13 @@ local function prompt(part,action,hold,callback,anchor)
  p.RequiresLineOfSight=false
  p.Parent=anchor or part
  p.Triggered:Connect(function(player)
-  if p.Enabled and active[player] and nearby(player,anchor and anchor.WorldPosition or part.Position) then callback(player,p) end
+  if (not map or activeMap == map) and p.Enabled and active[player] and nearby(player,anchor and anchor.WorldPosition or part.Position) then callback(player,p) end
  end)
  return p
 end
-local stock={}
-for _,part in ipairs(loot) do
+local function installSalvage(map)
+ map.stock = {}
+ for _, part in ipairs(map.loot) do
  local artifact = part.Name == "Artifact"
  local p=prompt(part,"Recover",artifact and 1.5 or .35,function(player,interaction)
   if artifact and relayCount<#relays then return end
@@ -239,10 +260,12 @@ for _,part in ipairs(loot) do
    attr(player, "Rare", run.rare)
   end
   attr(player,"Cargo",run.score)
- end)
- p.Enabled=false
- stock[part]=p
+  end, nil, map)
+  p.Enabled = false
+  map.stock[part] = p
+ end
 end
+
 local function publishSignal(teamId, challenge)
  for player, run in pairs(active) do
   if run.teamId == teamId then
@@ -253,8 +276,8 @@ local function publishSignal(teamId, challenge)
  end
 end
 
-local signalStations = workspace.Nullwake:WaitForChild("Signal Stations")
-for _, station in ipairs(signalStations:GetChildren()) do
+local function installRepeaters(map)
+ for _, station in ipairs(map.repeaters:GetChildren()) do
  local interaction = prompt(station.Console, "Calibrate", 1.2, function(player)
   local teamId = active[player].teamId
   local challenge = signalChallenges[teamId]
@@ -277,12 +300,14 @@ for _, station in ipairs(signalStations:GetChildren()) do
    challenge.expiration = challenge.expiration or timestamp + PAIR_WINDOW
   end
   publishSignal(teamId, challenge)
- end)
- interaction.ObjectText = station.Name
+  end, nil, map)
+  interaction.ObjectText = station.Name
+ end
 end
 
-local switches={}
-for _,part in ipairs(relays) do
+local function installRelays(map)
+ map.switches = {}
+ for _, part in ipairs(map.relays) do
  local p=prompt(part,"Synchronize",1.5,function(_,interaction)
   interaction.Enabled=false
   part.Color=Color3.fromRGB(67,242,226)
@@ -293,11 +318,15 @@ for _,part in ipairs(relays) do
    end
   end
   publish()
- end)
- p.Enabled=false
- switches[part]=p
+  end, nil, map)
+  p.Enabled = false
+  map.switches[part] = p
+ end
 end
-for _,part in ipairs(world.Gates:GetChildren()) do
+
+local function installGates(map)
+ map.doors = {}
+ for _, part in ipairs(map.gates:GetChildren()) do
  if part.Name=="NORTH GATE" or part.Name=="SOUTH GATE" then
   local anchor=Instance.new("Attachment")
   anchor.Name="ExtractionControl"
@@ -305,11 +334,20 @@ for _,part in ipairs(world.Gates:GetChildren()) do
   anchor.Parent=part
   local interaction=prompt(part,"Extract",2.5,function(player)
    if gatesOpen then finish(player,"Extracted",part.Name) end
-  end,anchor)
-  interaction.Enabled=false
-  table.insert(doors,interaction)
+   end, anchor, map)
+   interaction.Enabled = false
+   table.insert(map.doors, interaction)
+  end
  end
 end
+
+for _, map in ipairs(maps) do
+ installSalvage(map)
+ installRepeaters(map)
+ installRelays(map)
+ installGates(map)
+end
+
 local function setNotice(player, notice)
  attr(player, "PartyNotice", notice)
 end
@@ -455,12 +493,16 @@ remote.OnServerEvent:Connect(function(player,action,target)
  end
 end)
 local function begin(teams)
+ activeMap = maps[mapCursor]
+ mapCursor = mapCursor % #maps + 1
+ loot, relays = activeMap.loot, activeMap.relays
+ stock, switches, doors = activeMap.stock, activeMap.switches, activeMap.doors
  phase="Expedition"
  local startedAt = now()
  deadline = startedAt + 360
  local unstable = random:NextInteger(1, 2) == 1
- conditionName = unstable and "WIDE REACTOR PULSES" or "EARLY EXTRACTION"
- pulseWidth = unstable and 63 or 50
+ conditionName = unstable and activeMap.wideCondition or "EARLY EXTRACTION"
+ pulseWidth = unstable and activeMap.wideWidth or activeMap.normalWidth
  gateOpensAt = startedAt + (unstable and 60 or 45)
  requiredGate = random:NextInteger(1, 2) == 1 and "NORTH GATE" or "SOUTH GATE"
  nextPulse = startedAt + random:NextInteger(28, 40)
@@ -529,7 +571,7 @@ local function begin(teams)
     attr(player, "SignalExpires", nil)
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
-    position(player, Vector3.new((spawnIndex % 8 - 3.5) * 5, 5, 435 + math.floor(spawnIndex / 8) * 5))
+    position(player, activeMap.spawn + Vector3.new((spawnIndex % 8 - 3.5) * 5, 0, math.floor(spawnIndex / 8) * 5))
     spawnIndex += 1
    end
   end
@@ -552,6 +594,7 @@ local function endRound()
  hazard=""
  pulseAt=0
  signal(false)
+ activeMap = nil
  publish()
 end
 publish()
@@ -595,15 +638,16 @@ while task.wait(.25) do
    if pulseAt==0 and t>=nextPulse then
     pulseAt=t+8
     signal(true)
-    hazard="REACTOR PULSE IN 8 SEC  /  CLEAR THE CENTRAL YARD"
+    hazard = activeMap.hazardName .. " IN 8 SEC  /  LEAVE THE CENTER"
     publish()
    elseif pulseAt>0 and t>=pulseAt then
     for player in pairs(active) do
      local char=player.Character
      local root=char and char:FindFirstChild("HumanoidRootPart")
      local humanoid=char and char:FindFirstChildOfClass("Humanoid")
-     if root and humanoid and math.abs(root.Position.X)<pulseWidth and math.abs(root.Position.Z-480)<53 then
-      humanoid:TakeDamage(45)
+     if root and humanoid and math.abs(root.Position.X - activeMap.hazardCenter.X) < pulseWidth
+      and math.abs(root.Position.Z - activeMap.hazardCenter.Z) < activeMap.hazardDepth then
+      humanoid:TakeDamage(activeMap.hazardDamage)
      end
     end
     pulseAt=0

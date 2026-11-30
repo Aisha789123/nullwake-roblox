@@ -32,3 +32,6 @@ Added two optional calibration stations with a timed cooperative challenge and a
 
 ## Operations wing
 Added crew dispatch and field training areas with distinct lighting, floor markings and signage. The lobby console scrolls when vertical space is limited.
+
+## Glacier Relay
+Added a second playable map with ice shelter routes, salvage, a cryogenic hazard and map rotation.

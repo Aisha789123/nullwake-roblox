@@ -25,3 +25,6 @@ Solo, Duo and Squad queue separately on the current server. Parties stay togethe
 
 ## Signal repeaters
 The east and west repeater stations offer a 15-cargo extraction bonus. A solo operator calibrates either station. A duo or squad needs two distinct operators at separate stations within 40 seconds. Every surviving operator on that team can bank the bonus by extracting.
+
+## Glacier Relay
+A research basin bounded by ice fractures and four insulated shelters. Its narrow central trough exposes operators to cryogenic surges, while the outer shelter routes hold most of the salvage. Two extraction gates and two repeaters support the same squad and survey rules as Meridian. Hosted expeditions alternate the two destinations.

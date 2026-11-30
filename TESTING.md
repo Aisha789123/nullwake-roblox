@@ -37,3 +37,6 @@ Two independent Studio clients queued in Duo and were matched together. After st
 
 ## Operations wing and final-build regression
 Visually inspected Crew Dispatch in the saved Studio build and captured it without the HUD. Clicked Mode to switch from Solo to Duo, opened the Party page, and confirmed the operator cycle is hidden when there are no candidates. Temporarily sized the live lobby console to 310 by 215 pixels and scrolled to the mode controls. This did not use a physical mobile or console device. In the final saved build, a solo player calibrated one repeater, extracted at North Gate, and correctly banked 15 credits and 30 XP. The final run returned an empty Studio output log.
+
+## Glacier Relay rotation
+In a single-client Studio session, entered Meridian at its original spawn, used a test-only death to end the round, and confirmed the next destination became Glacier Relay. Entered Glacier, recovered an amber crystal for 18 cargo, saw damage in the cryogenic surge zone, and verified Meridian loot and gates remained disabled. Extracted via Glacier North Gate for 18 credits and 36 XP and confirmed the next destination returned to Meridian. Staged the character with Studio commands and used client prompt holds for recovery and extraction. Glacier's full relay vault and multiplayer routing still need dedicated passes.

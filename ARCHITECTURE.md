@@ -11,3 +11,5 @@ Training uses a separate physical deck and per-player step attributes. Server-si
 ProfileData.luau maps to ServerScriptService.NullwakeProfileData. It normalizes legacy profile records and merges pending updates with per-session sequence receipts. Profile reads and saves retry up to three times. An unavailable profile blocks expedition entry until a successful retry. Receipts from inactive sessions are retained for seven days.
 
 NullwakeParty owns server-local membership and invitations. Queue entries snapshot party membership and are indexed by player for cancellation. The matcher packs compatible entries without splitting parties, compares the oldest ready team across modes, and gives every launched team a shared server-issued ID.
+
+The expedition scheduler rotates a map catalog. Each entry owns its launch coordinates, salvage, vault relays, extraction controls, repeaters and hazard area. Runtime prompts validate the active map and round membership. Inactive map salvage and extraction prompts stay disabled.

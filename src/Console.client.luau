@@ -204,6 +204,8 @@ local function draw()
  local availableOperators = 0
  if partyOpen then selectedOperator, availableOperators = getSelectedOperator() end
  local phaseMode = state:GetAttribute("MatchMode")
+ local mapName = string.upper(state:GetAttribute("MapName") or "Meridian Array")
+ local relayTarget = state:GetAttribute("RelayTarget") or 3
  local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
  panel.Visible=not active and not training
  hud.Visible=active or training
@@ -238,10 +240,10 @@ local function draw()
    if operator ~= player and operator:GetAttribute("NW_TeamId") == teamId then teammates += 1 end
   end
  end
- inventory.Text = string.format("CARGO %d  /  RELAYS %d OF 3  /  %s%s",
-  attr("Cargo") or 0, state:GetAttribute("Relays") or 0, phaseMode or "Solo",
+ inventory.Text = string.format("CARGO %d  /  RELAYS %d OF %d  /  %s%s",
+  attr("Cargo") or 0, state:GetAttribute("Relays") or 0, relayTarget, phaseMode or "Solo",
   teammates > 0 and (" +" .. teammates) or "")
- alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals inside the labs.")
+ alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals in " .. mapName .. ".")
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
   state:GetAttribute("Condition") or "",
@@ -326,7 +328,7 @@ local function draw()
   subtitle.Text="FIELD GUIDE"
   copy.Text="Recover crystals and activate three relays to unlock the vault. Bank two amber crystals at the contract gate for bonus credits."
  else
-  subtitle.Text="MERIDIAN ARRAY"
+  subtitle.Text=mapName
   local queueLabel = queuedMode or mode
   local notice = attr("PartyNotice")
   copy.Text = string.format("%s  /  %d in queue%s", queueLabel, state:GetAttribute("Queued" .. queueLabel) or 0,
