@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720">
+<defs><linearGradient id="sky" x2="1" y2="1"><stop stop-color="#101b2c"/><stop offset="1" stop-color="#35214f"/></linearGradient></defs>
+<rect width="1280" height="720" fill="url(#sky)"/>
+<path d="M0 548 1280 450v270H0Z" fill="#0d1726"/>
+<path d="m781 128 238-33 141 148-38 261-200 85-160-132-23-217Z" fill="#17283e" stroke="#58f5df" stroke-width="12"/>
+<path d="m962 169-117 180 87-7-36 157 132-215-86 5Z" fill="#ab71ff"/>
+<path d="M963 541v179M885 561l-81 159m239-166 98 166" stroke="#58f5df" stroke-opacity=".45" stroke-width="4"/>
+<text x="76" y="315" fill="#edf7ff" font-family="Arial,sans-serif" font-weight="900" font-size="102">NULLWAKE</text>
+<text x="82" y="388" fill="#58f5df" font-family="Arial,sans-serif" font-weight="700" font-size="43" letter-spacing="13">EXTRACTION</text>
+<text x="82" y="472" fill="#aebdd2" font-family="Arial,sans-serif" font-size="26">Enter. Discover. Survive. Escape.</text>
+</svg>

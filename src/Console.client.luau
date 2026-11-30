@@ -1,0 +1,137 @@
+local Players=game:GetService("Players")
+local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local GuiService=game:GetService("GuiService")
+local UserInputService=game:GetService("UserInputService")
+local TweenService=game:GetService("TweenService")
+local player=Players.LocalPlayer
+local state=ReplicatedStorage:WaitForChild("NullwakeState")
+local remote=ReplicatedStorage:WaitForChild("NullwakeAction")
+local cyan=Color3.fromRGB(92,247,227)
+local white=Color3.fromRGB(229,239,248)
+local muted=Color3.fromRGB(162,181,205)
+local navy=Color3.fromRGB(12,21,34)
+local violet=Color3.fromRGB(191,151,255)
+local gui=Instance.new("ScreenGui")
+gui.Name="NullwakeConsole"
+gui.ResetOnSpawn=false
+gui.Parent=player:WaitForChild("PlayerGui")
+local function frame(parent,size,position)
+ local f=Instance.new("Frame")
+ f.BackgroundColor3=navy
+ f.BackgroundTransparency=.09
+ f.BorderSizePixel=0
+ f.Size=size
+ f.Position=position
+ f.Parent=parent
+ local c=Instance.new("UICorner",f)
+ c.CornerRadius=UDim.new(0,9)
+ local stroke=Instance.new("UIStroke",f)
+ stroke.Color=Color3.fromRGB(56,76,105)
+ return f
+end
+local function label(parent,value,y,height,size,color,bold)
+ local t=Instance.new("TextLabel")
+ t.BackgroundTransparency=1
+ t.Position=UDim2.new(0,14,0,y)
+ t.Size=UDim2.new(1,-28,0,height)
+ t.Font=bold and Enum.Font.GothamBold or Enum.Font.Gotham
+ t.TextSize=size
+ t.TextColor3=color
+ t.Text=value
+ t.TextWrapped=true
+ t.TextXAlignment=Enum.TextXAlignment.Left
+ t.Parent=parent
+ return t
+end
+local function button(parent,value,y,callback,x,width)
+ local b=Instance.new("TextButton")
+ b.Size=UDim2.new(width or 1,width and -19 or -28,0,38)
+ b.Position=UDim2.new(x or 0,14,0,y)
+ b.BackgroundColor3=Color3.fromRGB(30,61,77)
+ b.TextColor3=cyan
+ b.TextSize=14
+ b.Font=Enum.Font.GothamBold
+ b.Text=value
+ b.Parent=parent
+ Instance.new("UICorner",b).CornerRadius=UDim.new(0,6)
+ b.Activated:Connect(callback)
+ return b
+end
+local panel=frame(gui,UDim2.new(1,-24,0,292),UDim2.fromOffset(12,16))
+Instance.new("UISizeConstraint",panel).MaxSize=Vector2.new(360,292)
+local glyph=label(panel,"◈  EXPEDITION CONTROL",12,20,12,cyan,true)
+local title=label(panel,"NULLWAKE",32,47,34,white,true)
+local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
+local copy=label(panel,"",110,63,14,muted,false)
+local page="Briefing"
+local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
+local profile=button(panel,"Profile",232,function() page=page=="Profile" and "Briefing" or "Profile" end,0,.34)
+local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.34,.33)
+local guide=button(panel,"How to play",232,function() page=page=="Guide" and "Briefing" or "Guide" end,.67,.33)
+local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
+local hud=frame(gui,UDim2.new(1,-24,0,103),UDim2.fromOffset(12,12))
+Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,103)
+local timer=label(hud,"",8,29,22,cyan,true)
+local inventory=label(hud,"",37,25,15,white,true)
+local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
+local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
+result.AnchorPoint=Vector2.new(.5,.5)
+Instance.new("UISizeConstraint",result).MaxSize=Vector2.new(370,145)
+local summary=label(result,"",9,36,24,cyan,true)
+local earnings=label(result,"",46,34,15,muted,false)
+local dismiss=button(result,"Continue",91,function() remote:FireServer("Dismiss") end)
+local function attr(key) return player:GetAttribute("NW_"..key) end
+local previousStatus
+local previousResult
+local function draw()
+ local status=attr("Status")
+ local active=status=="Expedition"
+ local phase=state:GetAttribute("Phase")
+ local remain=math.max(0,math.ceil((state:GetAttribute("Ends") or 0)-workspace:GetServerTimeNow()))
+ local clock=string.format("%02d:%02d",math.floor(remain/60),remain%60)
+ local gates=state:GetAttribute("Gates")
+ panel.Visible=not active
+ hud.Visible=active
+ local outcome=attr("Result")
+ result.Visible=outcome~=nil and not active
+ if outcome and outcome~=previousResult then
+  result.Position=UDim2.new(.5,0,.78,0)
+  TweenService:Create(result,TweenInfo.new(.25,Enum.EasingStyle.Quad),{Position=UDim2.new(.5,0,.72,0)}):Play()
+ end
+ if (status~=previousStatus or outcome~=previousResult) and UserInputService.GamepadEnabled then
+  GuiService.SelectedObject=result.Visible and dismiss or (panel.Visible and play or nil)
+ end
+ previousStatus=status
+ previousResult=outcome
+ summary.Text=outcome or ""
+ local score=attr("Banked") or 0
+ earnings.Text=outcome=="Extracted" and string.format("%d credits   •   %d XP",score,score*2) or "Unbanked cargo lost."
+ timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0,remain-300).."s")
+ inventory.Text=string.format("CARGO  %d     /     RELAYS  %d OF 3",attr("Cargo") or 0,state:GetAttribute("Relays") or 0)
+ alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals inside the labs.")
+ local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
+ play.Visible=page~="Locker"
+ play.Active=canQueue
+ play.TextColor3=canQueue and cyan or muted
+ play.Text=status=="Queued" and ("Leave queue  /  "..clock) or (canQueue and "Queue expedition" or (phase=="Expedition" and "Expedition in progress" or "Connecting"))
+ ion.Visible=page=="Locker"
+ local canAfford=attr("Trail") or (attr("credits") or 0)>=30
+ ion.Active=canAfford
+ ion.TextColor3=canAfford and cyan or muted
+ ion.Text=attr("Trail") and (attr("Equipped") and "Unequip ion trail" or "Equip ion trail") or "Unlock ion trail  /  30 credits"
+ if page=="Profile" then
+  subtitle.Text="OPERATOR PROFILE"
+  copy.Text=string.format("Level %d  •  %d XP  •  %d credits\n%d extractions  •  %d artifacts  •  best cargo %d",1+math.floor((attr("xp") or 0)/100),attr("xp") or 0,attr("credits") or 0,attr("extracts") or 0,attr("artifacts") or 0,attr("best") or 0)
+ elseif page=="Locker" then
+  subtitle.Text="COSMETIC LOCKER"
+  copy.Text=string.format("Ion trail\n%d credits available. Bank salvage to earn more.",attr("credits") or 0)
+ elseif page=="Guide" then
+  subtitle.Text="FIELD GUIDE"
+  copy.Text="Recover lab crystals. Activate three relays for the artifact vault. Shelter from reactor pulses, then hold Extract at either gate."
+ else
+  subtitle.Text="MERIDIAN ARRAY"
+  copy.Text=string.format("Enter. Discover. Survive. Escape.\nShared expedition  /  %d queued",state:GetAttribute("Queued") or 0)
+ end
+end
+draw()
+while task.wait(.15) do draw() end

@@ -1,0 +1,5 @@
+# Architecture
+
+The checked-in place contains the Studio world. `src/BuildWorld.luau` records how it was constructed; it is an edit-time builder for a clean baseplate and is not a runtime dependency. `Profile.luau` maps to `ServerScriptService.NullwakeProfile`. `Expedition.server.luau` maps to `ServerScriptService.NullwakeExpedition`. `Console.client.luau` maps to `StarterPlayer.StarterPlayerScripts.NullwakeConsole`. Studio MCP is the integration path for this milestone.
+
+The server owns expedition state, queue membership, salvage stock, relay progress, eligibility, distance checks, and reward math. A replicated Folder carries shared state and Player attributes carry individual state. A rate-limited RemoteEvent accepts fixed lobby intents. The client renders player and shared state with a server-synchronized clock. Proximity prompts drive interactions on supported input devices. The server loads profiles before admitting players. Production profile changes are merged with DataStore UpdateAsync. Studio deliberately uses in-memory profiles so local tests do not touch live data. Persistence has not been exercised in a cloud place.

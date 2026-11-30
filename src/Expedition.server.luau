@@ -1,0 +1,316 @@
+local Players=game:GetService("Players")
+local ReplicatedStorage=game:GetService("ReplicatedStorage")
+local Profiles=require(script.Parent.NullwakeProfile)
+local world=workspace:WaitForChild("Nullwake")
+local remote=Instance.new("RemoteEvent")
+remote.Name="NullwakeAction"
+remote.Parent=ReplicatedStorage
+local state=Instance.new("Folder")
+state.Name="NullwakeState"
+state.Parent=ReplicatedStorage
+local random=Random.new()
+local queue={}
+local active={}
+local lastAction={}
+local loot=world.Salvage:GetChildren()
+local relays=world.Relays:GetChildren()
+local doors={}
+local phase="Lobby"
+local deadline=0
+local relayCount=0
+local gatesOpen=false
+local hazard=""
+local nextPulse=0
+local pulseAt=0
+local pulsePanels={}
+for _,part in ipairs(world.Meridian:GetChildren()) do
+ if part.Name=="Reactor signal" then table.insert(pulsePanels,part) end
+end
+local function signal(activePulse)
+ for _,part in ipairs(pulsePanels) do
+  part.Color=activePulse and Color3.fromRGB(255,76,83) or Color3.fromRGB(255,182,82)
+ end
+end
+local function now() return workspace:GetServerTimeNow() end
+local function attr(player,key,value) player:SetAttribute("NW_"..key,value) end
+local function publish()
+ state:SetAttribute("Phase",phase)
+ state:SetAttribute("Ends",deadline)
+ state:SetAttribute("Relays",relayCount)
+ state:SetAttribute("Gates",gatesOpen)
+ state:SetAttribute("Hazard",hazard)
+ local count=0
+ for _ in pairs(queue) do count+=1 end
+ state:SetAttribute("Queued",count)
+end
+local function sendProfile(player)
+ local data=Profiles.get(player)
+ if not data then return end
+ for _,key in ipairs({"xp","credits","extracts","artifacts","best"}) do attr(player,key,data[key]) end
+ attr(player,"Trail",data.owned.ion==true)
+end
+local function trail(player)
+ local character=player.Character
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ if not root then return end
+ local old=root:FindFirstChild("IonTrail")
+ if old then old.Enabled=player:GetAttribute("NW_Equipped")==true return end
+ if player:GetAttribute("NW_Equipped")~=true then return end
+ local top=Instance.new("Attachment",root)
+ top.Position=Vector3.new(0,.7,.6)
+ local bottom=Instance.new("Attachment",root)
+ bottom.Position=Vector3.new(0,-1,.6)
+ local effect=Instance.new("Trail")
+ effect.Name="IonTrail"
+ effect.Attachment0=top
+ effect.Attachment1=bottom
+ effect.Lifetime=.22
+ effect.Color=ColorSequence.new(Color3.fromRGB(67,242,226))
+ effect.Transparency=NumberSequence.new(.25,1)
+ effect.Parent=root
+end
+local function position(player,destination)
+ local character=player.Character
+ if character then character:PivotTo(CFrame.new(destination)) end
+end
+local function finish(player,reason)
+ local run=active[player]
+ if not run then return end
+ active[player]=nil
+ local score=reason=="Extracted" and run.score or 0
+ local credited=reason~="Extracted" or Profiles.change(player,{kind="bank",score=score,artifacts=run.artifacts})
+ sendProfile(player)
+ attr(player,"Status","Lobby")
+ attr(player,"Cargo",0)
+ attr(player,"Result",credited and reason or "Profile unavailable")
+ attr(player,"Banked",credited and score or 0)
+ if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
+ if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
+end
+local function setupPlayer(player)
+ attr(player,"Status","Loading")
+ local function characterAdded(character)
+  local humanoid=character:WaitForChild("Humanoid")
+  humanoid.Died:Connect(function() finish(player,"Signal lost") end)
+  character:WaitForChild("HumanoidRootPart")
+  trail(player)
+ end
+ player.CharacterAdded:Connect(characterAdded)
+ if player.Character then task.spawn(characterAdded,player.Character) end
+ Profiles.load(player)
+ if not player.Parent then return end
+ sendProfile(player)
+ attr(player,"Status","Lobby")
+end
+Players.PlayerAdded:Connect(setupPlayer)
+for _,player in ipairs(Players:GetPlayers()) do task.spawn(setupPlayer,player) end
+Players.PlayerRemoving:Connect(function(player)
+ queue[player]=nil
+ active[player]=nil
+ lastAction[player]=nil
+ Profiles.close(player)
+end)
+game:BindToClose(function()
+ local pending=0
+ for _,player in ipairs(Players:GetPlayers()) do
+  pending+=1
+  task.spawn(function() Profiles.close(player) pending-=1 end)
+ end
+ while pending>0 do task.wait() end
+end)
+local function nearby(player,position)
+ local character=player.Character
+ local root=character and character:FindFirstChild("HumanoidRootPart")
+ local humanoid=character and character:FindFirstChildOfClass("Humanoid")
+ return root and humanoid and humanoid.Health>0 and (root.Position-position).Magnitude<=13
+end
+local function prompt(part,action,hold,callback,anchor)
+ local p=Instance.new("ProximityPrompt")
+ p.ActionText=action
+ p.ObjectText=part.Name
+ p.HoldDuration=hold
+ p.MaxActivationDistance=11
+ p.RequiresLineOfSight=false
+ p.Parent=anchor or part
+ p.Triggered:Connect(function(player)
+  if p.Enabled and active[player] and nearby(player,anchor and anchor.WorldPosition or part.Position) then callback(player,p) end
+ end)
+ return p
+end
+local stock={}
+for _,part in ipairs(loot) do
+ local artifact=part.Name=="Artifact"
+ local p=prompt(part,"Recover",artifact and 1.5 or .35,function(player,interaction)
+  if artifact and relayCount<#relays then return end
+  interaction.Enabled=false
+  part.Transparency=1
+  local run=active[player]
+  run.score+=artifact and 35 or 8
+  run.artifacts+=artifact and 1 or 0
+  attr(player,"Cargo",run.score)
+ end)
+ p.Enabled=false
+ stock[part]=p
+end
+local switches={}
+for _,part in ipairs(relays) do
+ local p=prompt(part,"Synchronize",1.5,function(_,interaction)
+  interaction.Enabled=false
+  part.Color=Color3.fromRGB(67,242,226)
+  relayCount+=1
+  if relayCount==#relays then
+   for item,itemPrompt in pairs(stock) do
+    if item.Name=="Artifact" then item.Transparency=0 itemPrompt.Enabled=true end
+   end
+  end
+  publish()
+ end)
+ p.Enabled=false
+ switches[part]=p
+end
+for _,part in ipairs(world.Gates:GetChildren()) do
+ if part.Name=="NORTH GATE" or part.Name=="SOUTH GATE" then
+  local anchor=Instance.new("Attachment")
+  anchor.Name="ExtractionControl"
+  anchor.Position=Vector3.new(0,4,part.Name=="NORTH GATE" and 6 or -6)
+  anchor.Parent=part
+  local interaction=prompt(part,"Extract",2.5,function(player)
+   if gatesOpen then finish(player,"Extracted") end
+  end,anchor)
+  interaction.Enabled=false
+  table.insert(doors,interaction)
+ end
+end
+local function toggleQueue(player)
+ if not Profiles.get(player) or active[player] or phase=="Expedition" then return end
+ queue[player]=not queue[player] and true or nil
+ attr(player,"Status",queue[player] and "Queued" or "Lobby")
+ attr(player,"Result",nil)
+ publish()
+end
+local stagingPortal=world.Staging:FindFirstChild("NULLWAKE")
+local stagingAnchor=Instance.new("Attachment",stagingPortal)
+stagingAnchor.Position=Vector3.new(0,4,6)
+local launch=Instance.new("ProximityPrompt")
+launch.ActionText="Toggle queue"
+launch.ObjectText="Expedition portal"
+launch.RequiresLineOfSight=false
+launch.Parent=stagingAnchor
+launch.Triggered:Connect(function(player)
+ if launch.Enabled and nearby(player,stagingAnchor.WorldPosition) then toggleQueue(player) end
+end)
+state:GetAttributeChangedSignal("Phase"):Connect(function()
+ launch.Enabled=state:GetAttribute("Phase")~="Expedition"
+end)
+remote.OnServerEvent:Connect(function(player,action)
+ local t=now()
+ if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
+ lastAction[player]=t
+ local profile=Profiles.get(player)
+ if not profile then return end
+ if action=="Queue" then
+  toggleQueue(player)
+ elseif action=="Dismiss" then
+  attr(player,"Result",nil)
+ elseif action=="Ion" and not active[player] then
+  if not profile.owned.ion and profile.credits>=30 then
+   Profiles.change(player,{kind="buy",item="ion",cost=30})
+   sendProfile(player)
+   task.spawn(Profiles.save,player)
+  end
+  if profile.owned.ion then
+   attr(player,"Equipped",not player:GetAttribute("NW_Equipped"))
+   trail(player)
+  end
+ end
+end)
+local function begin()
+ phase="Expedition"
+ deadline=now()+360
+ nextPulse=now()+random:NextInteger(28,40)
+ relayCount=0
+ gatesOpen=false
+ hazard=""
+ for item,p in pairs(stock) do
+  local available=item.Name~="Artifact" and random:NextNumber()<.84
+  item.Transparency=available and 0 or 1
+  p.Enabled=available
+ end
+ for item,p in pairs(switches) do
+  item.Color=Color3.fromRGB(255,182,82)
+  p.Enabled=true
+ end
+ local index=0
+ for player in pairs(queue) do
+  local humanoid=player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+  if humanoid and humanoid.Health>0 then
+   active[player]={score=0,artifacts=0}
+   attr(player,"Status","Expedition")
+   attr(player,"Cargo",0)
+   position(player,Vector3.new((index%8-3.5)*5,5,435))
+   index+=1
+  else
+   attr(player,"Status","Lobby")
+  end
+ end
+ table.clear(queue)
+ publish()
+end
+local function endRound()
+ for player in pairs(active) do finish(player,"Window expired") end
+ for p in pairs(stock) do stock[p].Enabled=false end
+ for _,p in pairs(switches) do p.Enabled=false end
+ for _,p in ipairs(doors) do p.Enabled=false end
+ phase="Lobby"
+ gatesOpen=false
+ deadline=0
+ hazard=""
+ pulseAt=0
+ signal(false)
+ publish()
+end
+publish()
+while task.wait(.25) do
+ local t=now()
+ if phase=="Lobby" and next(queue) then
+  phase="Countdown"
+  deadline=t+12
+  publish()
+ elseif phase=="Countdown" then
+  if not next(queue) then
+   endRound()
+  elseif t>=deadline then
+   begin()
+  end
+ elseif phase=="Expedition" then
+  if t>=deadline or not next(active) then
+   endRound()
+  else
+   if not gatesOpen and deadline-t<=300 then
+    gatesOpen=true
+    for _,p in ipairs(doors) do p.Enabled=true end
+    publish()
+   end
+   if pulseAt==0 and t>=nextPulse then
+    pulseAt=t+8
+    signal(true)
+    hazard="REACTOR PULSE IN 8 SEC  /  CLEAR THE CENTRAL YARD"
+    publish()
+   elseif pulseAt>0 and t>=pulseAt then
+    for player in pairs(active) do
+     local char=player.Character
+     local root=char and char:FindFirstChild("HumanoidRootPart")
+     local humanoid=char and char:FindFirstChildOfClass("Humanoid")
+     if root and humanoid and math.abs(root.Position.X)<50 and math.abs(root.Position.Z-480)<53 then
+      humanoid:TakeDamage(45)
+     end
+    end
+    pulseAt=0
+    signal(false)
+    nextPulse=t+random:NextInteger(34,60)
+    hazard=""
+    publish()
+   end
+  end
+ end
+end

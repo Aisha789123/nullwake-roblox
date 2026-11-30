@@ -1,0 +1,15 @@
+# Studio test record
+
+## Passed
+- Single-client Play spawned the player on the staging deck and rendered the lobby console and expedition HUD.
+- A lobby client queue request started the countdown. In the updated build, the staging portal prompt also queued the player through keyboard input.
+- Keyboard prompts recovered a crystal for 8 cargo, synchronized three relays and unlocked a 35-cargo artifact.
+- The North Gate opened after the warm-up. The initial floor-level prompt failed to show reliably. Raising it at runtime allowed a 43-cargo extraction, which awarded 43 credits and 86 XP, recorded one artifact and returned the player to staging. The saved build includes raised controls at both gates.
+- The cosmetic locker action spent 30 of those credits and equipped the Ion Trail.
+- The updated build showed a pulse warning, damaged a player in the exposed yard and banked 8 cargo at the South Gate for 16 XP. The Studio output log for that run was empty.
+- In a two-client local server session, both clients queued and entered the same expedition. Both attempted to recover the same crystal and it was awarded once. Two players activated separate relays and both clients observed the shared relay count. One player lost cargo and respawned in staging on death while the other stayed in the round. The surviving player extracted at the North Gate with an independent result and profile.
+
+Studio test scripts positioned characters and inspected state. Interactions used keyboard input or the client ProximityPrompt hold API. The lobby buttons were not individually clicked through. The two-client test used Studio's local server and client processes.
+
+## Pending
+Live DataStore persistence and reconnects, device and controller layouts, performance profiling, round timeout, long-running load tests, and private release validation.
