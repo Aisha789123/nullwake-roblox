@@ -25,3 +25,6 @@ Clicked Guide and Start training in Studio. Recovered the practice sample, used 
 
 ## Server rankings
 Opened Profile and View server rankings in a Studio client. Verified the empty state, then replicated a test profile with one extraction and 72 best cargo. The open view refreshed and showed the player in first place. This update was exercised with one connected client; multi-player ordering was reviewed in code.
+
+## Profile storage resilience
+Exercised the ProfileData module in Studio with legacy data and simulated storage errors. Checked that replaying an acknowledged batch does not grant credits or contracts twice, a later sequence applies once, separate sessions merge independently, retry delays are 1 then 2 seconds, and cancellation stops before calling storage. Verified the normal lobby profile and the recovery screen with a simulated unavailable state. The retry action restored the lobby in Studio. Live DataStore remains pending.

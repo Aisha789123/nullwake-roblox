@@ -64,6 +64,9 @@ local title=label(panel,"NULLWAKE",32,47,34,white,true)
 local subtitle=label(panel,"MERIDIAN ARRAY",80,22,15,violet,true)
 local copy=label(panel,"",110,63,14,muted,false)
 local page="Briefing"
+local retryProfile = button(panel, "Retry profile", 181, function()
+ remote:FireServer("RetryProfile")
+end)
 local rankingsButton = button(panel, "View server rankings", 181, function()
  page = page == "Rankings" and "Profile" or "Rankings"
 end)
@@ -144,6 +147,7 @@ local function draw()
  local status=attr("Status")
  local active=status=="Expedition"
  local training = status == "Training"
+ local profileUnavailable = status == "Profile unavailable"
  local phase=state:GetAttribute("Phase")
  local remain=math.max(0,math.ceil((state:GetAttribute("Ends") or 0)-workspace:GetServerTimeNow()))
  local clock=string.format("%02d:%02d",math.floor(remain/60),remain%60)
@@ -159,7 +163,7 @@ local function draw()
   TweenService:Create(result,TweenInfo.new(.25,Enum.EasingStyle.Quad),{Position=UDim2.new(.5,0,.72,0)}):Play()
  end
  if (status~=previousStatus or outcome~=previousResult) and UserInputService.GamepadEnabled then
-  GuiService.SelectedObject=result.Visible and dismiss or (training and exitTraining or (panel.Visible and play or nil))
+  GuiService.SelectedObject=result.Visible and dismiss or (training and exitTraining or (panel.Visible and (profileUnavailable and retryProfile or play) or nil))
  end
  previousStatus=status
  previousResult=outcome
@@ -180,17 +184,18 @@ local function draw()
  )
  local canQueue=phase~="Expedition" and status~="Loading" and status~=nil
  trainingButton.Visible = page == "Guide" and status == "Lobby"
- rankingsButton.Visible = not training and (page == "Profile" or page == "Rankings")
+ rankingsButton.Visible = not training and not profileUnavailable and (page == "Profile" or page == "Rankings")
  rankingsButton.Text = page == "Rankings" and "Back to profile" or "View server rankings"
- play.Visible = not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
- profile.Visible = not training
- shop.Visible = not training
+ retryProfile.Visible = profileUnavailable
+ play.Visible = not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
+ profile.Visible = not training and not profileUnavailable
+ shop.Visible = not training and not profileUnavailable
  play.Active=canQueue
  play.TextColor3=canQueue and cyan or muted
  play.Text=status=="Queued" and ("Leave queue  /  "..clock) or (canQueue and "Queue expedition" or (phase=="Expedition" and "Expedition in progress" or "Connecting"))
- inventoryButton.Visible = not training
- guideButton.Visible = not training
- ion.Visible=not training and page=="Locker"
+ inventoryButton.Visible = not training and not profileUnavailable
+ guideButton.Visible = not training and not profileUnavailable
+ ion.Visible=not profileUnavailable and not training and page=="Locker"
  local canAfford=attr("Trail") or (attr("credits") or 0)>=30
  ion.Active=canAfford
  ion.TextColor3=canAfford and cyan or muted
@@ -201,7 +206,10 @@ local function draw()
   inventory.Text = recovered and "2 / 2    PRACTICE EXTRACTION" or "1 / 2    RECOVER A SAMPLE"
   alert.Text = recovered and "Hold Extract at the far terminal." or "Approach the cyan sample and hold Recover."
  end
- if page == "Rankings" then
+ if profileUnavailable then
+  subtitle.Text = "PROFILE UNAVAILABLE"
+  copy.Text = "Your profile could not be loaded. Retry to reconnect before starting an expedition."
+ elseif page == "Rankings" then
   subtitle.Text = "SERVER RANKINGS  /  BEST CARGO"
   copy.Text = getRankingText()
  elseif page=="Profile" then

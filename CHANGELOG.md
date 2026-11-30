@@ -19,3 +19,7 @@ Added an interactive two-step lobby tutorial with sample recovery, practice extr
 ## Server rankings
 
 Added a lobby ranking of the top three players currently on the server by their best banked haul. Total extractions break score ties.
+
+## Profile storage resilience
+
+Added bounded retries, duplicate protection for retried saves, and a lobby recovery screen for unsuccessful profile loads.

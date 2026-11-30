@@ -118,8 +118,15 @@ local function finish(player,reason,gateName)
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
 end
+local function loadProfile(player)
+ attr(player, "Status", "Loading")
+ local loaded = Profiles.load(player)
+ if not player.Parent then return end
+ if loaded then sendProfile(player) end
+ attr(player, "Status", loaded and "Lobby" or "Profile unavailable")
+end
+
 local function setupPlayer(player)
- attr(player,"Status","Loading")
  local function characterAdded(character)
   local humanoid=character:WaitForChild("Humanoid")
   humanoid.Died:Connect(function()
@@ -135,10 +142,7 @@ local function setupPlayer(player)
  end
  player.CharacterAdded:Connect(characterAdded)
  if player.Character then task.spawn(characterAdded,player.Character) end
- Profiles.load(player)
- if not player.Parent then return end
- sendProfile(player)
- attr(player,"Status","Lobby")
+ loadProfile(player)
 end
 Players.PlayerAdded:Connect(setupPlayer)
 for _,player in ipairs(Players:GetPlayers()) do task.spawn(setupPlayer,player) end
@@ -285,6 +289,10 @@ remote.OnServerEvent:Connect(function(player,action)
  local t=now()
  if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
  lastAction[player]=t
+ if action == "RetryProfile" and player:GetAttribute("NW_Status") == "Profile unavailable" then
+  loadProfile(player)
+  return
+ end
  local profile=Profiles.get(player)
  if not profile then return end
  if action=="Queue" then

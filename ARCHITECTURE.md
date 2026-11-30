@@ -7,3 +7,5 @@ The server owns expedition state, queue membership, salvage stock, relay progres
 Artifact collection is keyed by stable IDs. An expedition keeps unbanked artifacts in server memory. Extraction transfers these counts and any completed survey contract to the player profile. Older profiles retain lifetime artifact totals and begin with an empty per-type collection.
 
 Training uses a separate physical deck and per-player step attributes. Server-side prompts verify distance and step order. The training path never enters the expedition queue or invokes profile reward operations.
+
+ProfileData.luau maps to ServerScriptService.NullwakeProfileData. It normalizes legacy profile records and merges pending updates with per-session sequence receipts. Profile reads and saves retry up to three times. An unavailable profile blocks expedition entry until a successful retry. Receipts from inactive sessions are retained for seven days.
