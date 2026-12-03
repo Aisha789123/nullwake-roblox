@@ -44,3 +44,6 @@ Added floating cargo rewards, a brief camera response to damaging pulses and ext
 
 ## Extraction gate closures
 During the final minute the HUD announces which gate will close. That gate closes with 30 seconds remaining. The designated contract gate stays available until the expedition ends.
+
+## Expedition navigation
+Added a priority waypoint, distance and off-screen turn cue, hazard boundary lighting and physical gate approach lights that match the extraction state.

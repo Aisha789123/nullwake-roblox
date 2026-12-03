@@ -283,7 +283,7 @@ local function waypoint(target)
 end
 
 -- Marks the next objective in the world so new players know where to go.
-local function updateWaypoints(active, gatesOpen)
+local function updateWaypoints(active, gatesOpen, preferExtraction)
  local wanted = {}
  local mapName = state:GetAttribute("MapName")
  local map = world
@@ -317,18 +317,47 @@ local function updateWaypoints(active, gatesOpen)
    end
   end
  end
- for target in pairs(wanted) do waypoint(target) end
+ local character = player.Character
+ local root = character and character:FindFirstChild("HumanoidRootPart")
+ local best, bestDistance, bestPriority
+ for target in pairs(wanted) do
+  waypoint(target)
+  if root then
+   local isGate = target:GetAttribute("ExtractionOpen") == true
+   local priority = isGate == preferExtraction and 0 or 1
+   local distance = (root.Position - target.Position).Magnitude
+   if not best or priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
+    best, bestDistance, bestPriority = target, distance, priority
+   end
+  end
+ end
  for target, entry in pairs(waypoints) do
   local goal = wanted[target]
   if not target.Parent then
    entry.board:Destroy()
    waypoints[target] = nil
   elseif goal then
-   entry.text.Text = goal[1]
+   local primary = target == best
+   entry.text.Text = primary and string.format("%s · %d st", goal[1], math.floor(bestDistance + .5)) or goal[1]
    entry.text.TextColor3 = goal[2]
+   entry.text.BackgroundTransparency = primary and .06 or .46
+   entry.text.TextSize = primary and 12 or 11
+   entry.board.Size = UDim2.fromOffset(primary and 229 or 164, 24)
    entry.board.Enabled = true
   else
    entry.board.Enabled = false
+  end
+ end
+ if best then
+  local camera = workspace.CurrentCamera
+  if camera then
+   local screen, visible = camera:WorldToViewportPoint(best.Position)
+   if not visible or screen.Z <= 0 then
+    local offset = camera.CFrame:PointToObjectSpace(best.Position)
+    local direction = offset.X < 0 and "← TURN LEFT" or "TURN RIGHT →"
+    if screen.Z <= 0 and math.abs(offset.X) < 10 then direction = "TURN AROUND" end
+    return direction .. "  /  " .. wanted[best][1]
+   end
   end
  end
 end
@@ -400,12 +429,13 @@ local function draw()
   teammates > 0 and (" +" .. teammates) or "")
  local relayCount = state:GetAttribute("Relays") or 0
  local objective
- if gates then
-  objective = "Gates open: hold Extract at the north or south gate."
+ local preferExtraction = gates and (remain <= 90 or (attr("Cargo") or 0) > 0) or false
+ if preferExtraction then
+  objective = "Follow an open gate to bank your cargo. Stay longer for more loot."
  elseif relayCount < relayTarget then
-  objective = string.format("Recover crystals. Sync the orange relays (%d/%d) to open the vault.", relayCount, relayTarget)
+  objective = "Follow SYNC RELAY or collect crystals. Sync all relays to open the vault."
  else
-  objective = "Vault open: recover an artifact. Gates open soon."
+  objective = "Vault open. Recover an artifact or take an open gate."
  end
  local closingGate = state:GetAttribute("ClosingGate")
  local gateClosesAt = state:GetAttribute("GateClosesAt")
@@ -421,8 +451,8 @@ local function draw()
  local hazardText = state:GetAttribute("Hazard") or ""
  local firstTip = attr("FirstExpedition") and remain > 340
  if firstTip then objective = "First expedition: follow the orange markers and hold Synchronize at a relay." end
- alert.Text = hazardText ~= "" and hazardText or objective
- updateWaypoints(active, gates)
+ local routeHint = updateWaypoints(active, gates, preferExtraction)
+ alert.Text = hazardText ~= "" and hazardText or routeHint or objective
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
   state:GetAttribute("Condition") or "",
@@ -513,7 +543,7 @@ local function draw()
   local queueLabel = queuedMode or mode
   local notice = attr("PartyNotice")
   copy.Text = string.format("%s  /  %d in queue%s", queueLabel, state:GetAttribute("Queued" .. queueLabel) or 0,
-   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or ((attr("extracts") or 0) == 0 and "\nNew operator? Open Guide → Start training." or "\nEnter. Discover. Survive. Escape.")))
+   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or ((attr("extracts") or 0) == 0 and "\nNew operator? Open Guide → Start training." or "\nRecover cargo. Extract to keep it.")))
  end
 end
 draw()

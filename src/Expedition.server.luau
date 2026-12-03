@@ -76,6 +76,35 @@ for _, map in ipairs(maps) do
  end
 end
 local function signal(activePulse)
+ local map = activeMap
+ if not map.hazardBorder then
+  map.hazardBorder = {}
+  for index = 1, 4 do
+   local strip = Instance.new("Part")
+   strip.Name = "Surge boundary"
+   strip.Anchored = true
+   strip.CanCollide = false
+   strip.CanTouch = false
+   strip.CanQuery = false
+   strip.Material = Enum.Material.Neon
+   strip.Color = Color3.fromRGB(255, 76, 83)
+   strip.Transparency = 1
+   strip.Parent = map.terrain
+   map.hazardBorder[index] = strip
+  end
+ end
+ local center = map.hazardCenter + Vector3.new(0, .24, 0)
+ for index, strip in ipairs(map.hazardBorder) do
+  local direction = index % 2 == 0 and 1 or -1
+  if index <= 2 then
+   strip.Size = Vector3.new(2 * pulseWidth, .14, .8)
+   strip.Position = center + Vector3.new(0, 0, direction * map.hazardDepth)
+  else
+   strip.Size = Vector3.new(.8, .14, 2 * map.hazardDepth)
+   strip.Position = center + Vector3.new(direction * pulseWidth, 0, 0)
+  end
+  strip.Transparency = activePulse and .24 or 1
+ end
  for _,part in ipairs(activeMap.pulsePanels) do
   part.Color=activePulse and Color3.fromRGB(255,76,83) or Color3.fromRGB(255,182,82)
  end
@@ -338,10 +367,53 @@ local function installRelays(map)
  end
 end
 
+local function installGateApproach(gate)
+ local outward = gate.Name == "NORTH GATE" and 1 or -1
+ local lights = {}
+ for index = 1, 4 do
+  local stripe = Instance.new("Part")
+  stripe.Name = "Extraction approach light"
+  stripe.Size = Vector3.new(9 - index, .12, .65)
+  stripe.Position = Vector3.new(gate.Position.X, .23, gate.Position.Z + outward * (8 + 4 * index))
+  stripe.Anchored = true
+  stripe.CanCollide = false
+  stripe.CanTouch = false
+  stripe.CanQuery = false
+  stripe.Material = Enum.Material.Neon
+  stripe.Parent = gate
+  lights[index] = stripe
+ end
+ local board = Instance.new("BillboardGui")
+ board.Name = "Extraction status"
+ board.Size = UDim2.fromOffset(137, 26)
+ board.StudsOffsetWorldSpace = Vector3.new(0, 6, 0)
+ board.MaxDistance = 70
+ board.Parent = gate
+ local label = Instance.new("TextLabel")
+ label.Size = UDim2.fromScale(1, 1)
+ label.BackgroundColor3 = Color3.fromRGB(19, 30, 48)
+ label.Font = Enum.Font.GothamBold
+ label.TextSize = 12
+ label.Parent = board
+ local function refresh()
+  local open = gate:GetAttribute("ExtractionOpen")
+  local closed = gate:GetAttribute("ExtractionClosed")
+  local color = open and Color3.fromRGB(67, 242, 226)
+   or (closed and Color3.fromRGB(255, 105, 117) or Color3.fromRGB(255, 185, 102))
+  label.Text = open and "EXTRACTION OPEN" or (closed and "GATE SEALED" or "GATE STANDBY")
+  label.TextColor3 = color
+  for _, stripe in ipairs(lights) do stripe.Color = color end
+ end
+ gate:GetAttributeChangedSignal("ExtractionOpen"):Connect(refresh)
+ gate:GetAttributeChangedSignal("ExtractionClosed"):Connect(refresh)
+ refresh()
+end
+
 local function installGates(map)
  map.doors = {}
  for _, part in ipairs(map.gates:GetChildren()) do
  if part.Name=="NORTH GATE" or part.Name=="SOUTH GATE" then
+  installGateApproach(part)
   local anchor=Instance.new("Attachment")
   anchor.Name="ExtractionControl"
   anchor.Position=Vector3.new(0,4,part.Name=="NORTH GATE" and 6 or -6)
@@ -525,7 +597,11 @@ local function begin(teams)
  closingGate = requiredGate == "NORTH GATE" and "SOUTH GATE" or "NORTH GATE"
  gateClosesAt = deadline - 30
  closingAnnounced = false
- for _, prompt in pairs(doors) do prompt.Parent.Parent:SetAttribute("ExtractionOpen", false) end
+ for _, prompt in pairs(doors) do
+  local gate = prompt.Parent.Parent
+  gate:SetAttribute("ExtractionOpen", false)
+  gate:SetAttribute("ExtractionClosed", false)
+ end
  nextPulse = startedAt + random:NextInteger(28, 40)
  relayCount=0
  gatesOpen=false
@@ -611,6 +687,7 @@ local function endRound()
  for _, prompt in pairs(doors) do
   prompt.Enabled = false
   prompt.Parent.Parent:SetAttribute("ExtractionOpen", false)
+  prompt.Parent.Parent:SetAttribute("ExtractionClosed", false)
  end
  phase="Lobby"
  matchMode = nil
@@ -678,6 +755,7 @@ while task.wait(.25) do
    if closingPrompt.Enabled and t >= gateClosesAt then
     closingPrompt.Enabled = false
     closingPrompt.Parent.Parent:SetAttribute("ExtractionOpen", false)
+    closingPrompt.Parent.Parent:SetAttribute("ExtractionClosed", true)
    end
    if pulseAt==0 and t>=nextPulse then
     pulseAt=t+8
