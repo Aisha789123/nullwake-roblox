@@ -53,3 +53,6 @@ Added a centered result card for successful and failed runs, an itemized artifac
 
 ## Team recovery
 Added a 15-second revive window after a lethal expedition hazard for players with a standing teammate. A timed-out player drops a bag that a living teammate can claim once. The result card recognizes revives.
+
+## Map conditions
+Added Meridian power outages, Glacier whiteouts and alternate Glacier relay positions. The whiteout slows exposed travel and shelters remove the penalty.

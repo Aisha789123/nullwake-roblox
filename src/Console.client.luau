@@ -175,6 +175,11 @@ local inventory=label(hud,"",37,25,15,white,true)
 local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
 local contract = label(hud, "", 91, 33, 12, violet, true)
 local signal = label(hud, "", 120, 29, 12, violet, true)
+local weatherCorrection = Instance.new("ColorCorrectionEffect")
+weatherCorrection.Name = "NullwakeWeather"
+weatherCorrection.Parent = game:GetService("Lighting")
+local lastWeatherLook = ""
+local weatherTween
 local exitTraining = button(hud, "Return to lobby", 92, function() remote:FireServer("Training") end)
 exitTraining.Size = UDim2.new(1, -28, 0, 30)
 local world = workspace:WaitForChild("Nullwake")
@@ -410,6 +415,21 @@ local function draw()
  local availableOperators = 0
  if partyOpen then selectedOperator, availableOperators = getSelectedOperator() end
  local phaseMode = state:GetAttribute("MatchMode")
+ local weatherName = state:GetAttribute("Weather")
+ local snowMap = state:GetAttribute("MapName") == "Glacier Relay"
+ local weatherLook = active and weatherName == "Active" and (snowMap and "Snow" or "Dark") or ""
+ if weatherLook ~= lastWeatherLook then
+  lastWeatherLook = weatherLook
+  if weatherTween then weatherTween:Cancel() end
+  local correction = {Brightness = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1)}
+  if weatherLook == "Snow" then
+   correction = {Brightness = .07, Saturation = -.38, TintColor = Color3.fromRGB(190, 219, 255)}
+  elseif weatherLook == "Dark" then
+   correction = {Brightness = -.18, Saturation = -.24, TintColor = Color3.fromRGB(199, 205, 230)}
+  end
+  weatherTween = TweenService:Create(weatherCorrection, TweenInfo.new(.6), correction)
+  weatherTween:Play()
+ end
  local mapName = string.upper(state:GetAttribute("MapName") or "Meridian Array")
  local relayTarget = state:GetAttribute("RelayTarget") or 3
  local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
@@ -524,6 +544,16 @@ local function draw()
  local signalExpires = attr("SignalExpires")
  if closingNotice then
   signal.Text = closingNotice
+ elseif weatherName == "Warning" or weatherName == "Active" then
+  local weatherDeadline = state:GetAttribute(weatherName == "Warning" and "WeatherAt" or "WeatherEnds")
+  local timeLeft = math.max(0, math.ceil((weatherDeadline or workspace:GetServerTimeNow()) - workspace:GetServerTimeNow()))
+  if weatherName == "Warning" then
+   signal.Text = string.format("%s IN %ds", snowMap and "WHITEOUT" or "GRID OUTAGE", timeLeft)
+  elseif snowMap then
+   signal.Text = string.format("WHITEOUT  %ds  /  SHELTER RESTORES SPEED", timeLeft)
+  else
+   signal.Text = string.format("GRID OUTAGE  %ds  /  FOLLOW THE ROUTE LIGHTS", timeLeft)
+  end
  elseif signalProgress == signalRequired then
   signal.Text = "REPEATERS CALIBRATED  /  +15 IF EXTRACTED"
  elseif signalExpires then

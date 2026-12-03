@@ -74,3 +74,6 @@ A Meridian run collected 18 cargo and failed through a QA character death. The r
 
 ## Team recovery
 Two Studio clients matched as Duo with a temporary shorter pulse cadence. A real lethal pulse downed Player1 with eight cargo. A Player2 hold revived them in the 15-second window and kept all cargo with Player1. A later lethal pulse expired and spawned one bag, which Player2 recovered once and banked for exactly eight credits with one revive credited. Player1 received zero. The Solo regression used a lethal Glacier surge and immediately ended the run without a revive window or bag. Server log was empty. Production pulse cadence was restored before saving. Quad Squad and disconnected-player recovery were not exercised.
+
+## Environmental variation
+Using a temporary 17-second weather start, Meridian displayed its grid outage and darkened without changing walk speed. Glacier selected offsets in the three approved relay aisles. A whiteout reduced exposed walk speed from 16 to 12, returned to 16 under shelter, and cleared both the tint and movement modifier afterward. The first scripted hold at the moved relay did not activate (AssistantCommand:9: assertion failed); staging at the normal six-stud approach and retrying once succeeded. Took a Play screenshot with simultaneous whiteout and cryogenic-surge warnings. Restored production weather timing before saving.

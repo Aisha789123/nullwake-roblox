@@ -60,6 +60,10 @@ local gateOpensAt = 0
 local closingGate
 local gateClosesAt = 0
 local closingAnnounced = false
+local weatherPhase = ""
+local weatherAt = 0
+local weatherEnds = 0
+local weatherSlow = {}
 local pulseWidth = 50
 local RARE_TARGET = 2
 local CONTRACT_BONUS = 20
@@ -127,6 +131,9 @@ local function publish()
  state:SetAttribute("ClosingGate", closingAnnounced and closingGate or nil)
  state:SetAttribute("GateClosesAt", closingAnnounced and gateClosesAt or nil)
  state:SetAttribute("MatchMode", matchMode)
+ state:SetAttribute("Weather", weatherPhase)
+ state:SetAttribute("WeatherAt", weatherPhase == "Warning" and weatherAt or nil)
+ state:SetAttribute("WeatherEnds", weatherPhase == "Active" and weatherEnds or nil)
  state:SetAttribute("MapName", (activeMap or maps[mapCursor]).name)
  state:SetAttribute("RelayTarget", #(activeMap or maps[mapCursor]).relays)
  local counts = {Solo = 0, Duo = 0, Squad = 0}
@@ -167,6 +174,13 @@ local function position(player,destination)
  local character=player.Character
  if character then character:PivotTo(CFrame.new(destination)) end
 end
+local function clearSnowSlow(player)
+ local effect = weatherSlow[player]
+ if not effect then return end
+ weatherSlow[player] = nil
+ if effect.humanoid.Parent then effect.humanoid.WalkSpeed = effect.speed end
+end
+
 local function clearDowned(player)
  local entry = downed[player]
  if not entry then return end
@@ -181,6 +195,7 @@ local function finish(player,reason,gateName)
  local run=active[player]
  if not run then return end
  clearDowned(player)
+ clearSnowSlow(player)
  active[player]=nil
  local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
@@ -271,6 +286,7 @@ Players.PlayerRemoving:Connect(function(player)
  if entry then removeQueueEntry(entry) end
  Party.remove(player)
  clearDowned(player)
+ clearSnowSlow(player)
  active[player]=nil
  publish()
  lastAction[player]=nil
@@ -468,7 +484,9 @@ end
 
 local function installRelays(map)
  map.switches = {}
+ map.relayHomes = {}
  for _, part in ipairs(map.relays) do
+  map.relayHomes[part] = part.CFrame
  local p=prompt(part,"Synchronize",1.5,function(player,interaction)
   interaction.Enabled=false
   local run = active[player]
@@ -715,6 +733,9 @@ local function begin(teams)
  conditionName = unstable and activeMap.wideCondition or "EARLY EXTRACTION"
  pulseWidth = unstable and activeMap.wideWidth or activeMap.normalWidth
  gateOpensAt = startedAt + (unstable and 60 or 45)
+ weatherAt = startedAt + random:NextInteger(72, 98)
+ weatherEnds = weatherAt + (activeMap.name == "Glacier Relay" and 24 or 18)
+ weatherPhase = ""
  requiredGate = random:NextInteger(1, 2) == 1 and "NORTH GATE" or "SOUTH GATE"
  closingGate = requiredGate == "NORTH GATE" and "SOUTH GATE" or "NORTH GATE"
  gateClosesAt = deadline - 30
@@ -771,6 +792,11 @@ local function begin(teams)
   itemPrompt.Enabled = available
  end
  for item,p in pairs(switches) do
+  if activeMap.name == "Glacier Relay" then
+   -- All three offsets lie in the same open aisle between the sample benches.
+   local offsets = {-4, 0, 4}
+   item.CFrame = activeMap.relayHomes[item] + Vector3.new(offsets[random:NextInteger(1, #offsets)], 0, 0)
+  end
   item.Color=Color3.fromRGB(255,182,82)
   item:SetAttribute("Synchronized", false)
   p.Enabled=true
@@ -807,6 +833,45 @@ local function begin(teams)
  end
  publish()
 end
+local function updateWeather(timestamp)
+ if weatherPhase == "" and timestamp >= weatherAt - 6 then
+  weatherPhase = "Warning"
+  publish()
+ end
+ if weatherPhase == "Warning" and timestamp >= weatherAt then
+  weatherPhase = "Active"
+  publish()
+ end
+ if weatherPhase == "Active" and timestamp >= weatherEnds then
+  for player in pairs(weatherSlow) do clearSnowSlow(player) end
+  weatherPhase = "Cleared"
+  publish()
+ end
+ if weatherPhase ~= "Active" or activeMap.name ~= "Glacier Relay" then return end
+
+ local cover = activeMap.coverRay
+ if not cover then
+  cover = RaycastParams.new()
+  cover.FilterType = Enum.RaycastFilterType.Include
+  cover.FilterDescendantsInstances = {activeMap.terrain}
+  activeMap.coverRay = cover
+ end
+ for player in pairs(active) do
+  local character = player.Character
+  local root = character and character:FindFirstChild("HumanoidRootPart")
+  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+  local sheltered = root and workspace:Raycast(root.Position, Vector3.new(0, 24, 0), cover)
+  if root and humanoid and humanoid.Health > 0 and not sheltered and not downed[player] then
+   if not weatherSlow[player] then
+    weatherSlow[player] = {humanoid = humanoid, speed = humanoid.WalkSpeed}
+    humanoid.WalkSpeed *= .75
+   end
+  else
+   clearSnowSlow(player)
+  end
+ end
+end
+
 local function endRound()
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)
@@ -821,6 +886,9 @@ local function endRound()
   prompt.Parent.Parent:SetAttribute("ExtractionClosed", false)
  end
  phase="Lobby"
+ weatherPhase = ""
+ weatherAt = 0
+ weatherEnds = 0
  matchMode = nil
  gatesOpen=false
  deadline=0
@@ -869,6 +937,7 @@ while task.wait(.25) do
   if t>=deadline or not next(active) then
    endRound()
   else
+   updateWeather(t)
    if not gatesOpen and t >= gateOpensAt then
     gatesOpen=true
     for name, prompt in pairs(doors) do
