@@ -53,6 +53,9 @@ local hazard=""
 local conditionName = ""
 local requiredGate = ""
 local gateOpensAt = 0
+local closingGate
+local gateClosesAt = 0
+local closingAnnounced = false
 local pulseWidth = 50
 local RARE_TARGET = 2
 local CONTRACT_BONUS = 20
@@ -88,6 +91,8 @@ local function publish()
  state:SetAttribute("Condition",conditionName)
  state:SetAttribute("ContractGate",requiredGate)
  state:SetAttribute("GateOpensAt",gateOpensAt)
+ state:SetAttribute("ClosingGate", closingAnnounced and closingGate or nil)
+ state:SetAttribute("GateClosesAt", closingAnnounced and gateClosesAt or nil)
  state:SetAttribute("MatchMode", matchMode)
  state:SetAttribute("MapName", (activeMap or maps[mapCursor]).name)
  state:SetAttribute("RelayTarget", #(activeMap or maps[mapCursor]).relays)
@@ -342,10 +347,13 @@ local function installGates(map)
   anchor.Position=Vector3.new(0,4,part.Name=="NORTH GATE" and 6 or -6)
   anchor.Parent=part
   local interaction=prompt(part,"Extract",2.5,function(player)
-   if gatesOpen then finish(player,"Extracted",part.Name) end
+   local timestamp = now()
+   if gatesOpen and timestamp < deadline and (part.Name ~= closingGate or timestamp < gateClosesAt) then
+    finish(player, "Extracted", part.Name)
+   end
    end, anchor, map)
    interaction.Enabled = false
-   table.insert(map.doors, interaction)
+   map.doors[part.Name] = interaction
   end
  end
 end
@@ -514,6 +522,10 @@ local function begin(teams)
  pulseWidth = unstable and activeMap.wideWidth or activeMap.normalWidth
  gateOpensAt = startedAt + (unstable and 60 or 45)
  requiredGate = random:NextInteger(1, 2) == 1 and "NORTH GATE" or "SOUTH GATE"
+ closingGate = requiredGate == "NORTH GATE" and "SOUTH GATE" or "NORTH GATE"
+ gateClosesAt = deadline - 30
+ closingAnnounced = false
+ for _, prompt in pairs(doors) do prompt.Parent.Parent:SetAttribute("ExtractionOpen", false) end
  nextPulse = startedAt + random:NextInteger(28, 40)
  relayCount=0
  gatesOpen=false
@@ -596,7 +608,10 @@ local function endRound()
  table.clear(signalChallenges)
  for p in pairs(stock) do stock[p].Enabled=false end
  for _,p in pairs(switches) do p.Enabled=false end
- for _,p in ipairs(doors) do p.Enabled=false end
+ for _, prompt in pairs(doors) do
+  prompt.Enabled = false
+  prompt.Parent.Parent:SetAttribute("ExtractionOpen", false)
+ end
  phase="Lobby"
  matchMode = nil
  gatesOpen=false
@@ -604,6 +619,9 @@ local function endRound()
  gateOpensAt = 0
  conditionName = ""
  requiredGate = ""
+ closingGate = nil
+ gateClosesAt = 0
+ closingAnnounced = false
  hazard=""
  pulseAt=0
  signal(false)
@@ -645,8 +663,21 @@ while task.wait(.25) do
   else
    if not gatesOpen and t >= gateOpensAt then
     gatesOpen=true
-    for _,p in ipairs(doors) do p.Enabled=true end
+    for name, prompt in pairs(doors) do
+     local open = name ~= closingGate or t < gateClosesAt
+     prompt.Enabled = open
+     prompt.Parent.Parent:SetAttribute("ExtractionOpen", open)
+    end
     publish()
+   end
+   if not closingAnnounced and t >= deadline - 60 then
+    closingAnnounced = true
+    publish()
+   end
+   local closingPrompt = doors[closingGate]
+   if closingPrompt.Enabled and t >= gateClosesAt then
+    closingPrompt.Enabled = false
+    closingPrompt.Parent.Parent:SetAttribute("ExtractionOpen", false)
    end
    if pulseAt==0 and t>=nextPulse then
     pulseAt=t+8

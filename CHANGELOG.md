@@ -41,3 +41,6 @@ Added world markers that point to unsynchronized relays, unlocked vault artifact
 
 ## Expedition feedback and first-round guidance
 Added floating cargo rewards, a brief camera response to damaging pulses and extraction feedback. The lobby points new operators to Field Training and their first expedition explains the relay markers.
+
+## Extraction gate closures
+During the final minute the HUD announces which gate will close. That gate closes with 30 seconds remaining. The designated contract gate stays available until the expedition ends.

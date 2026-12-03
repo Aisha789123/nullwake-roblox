@@ -310,7 +310,7 @@ local function updateWaypoints(active, gatesOpen)
   if gatesOpen and gateFolder then
    local contractGate = state:GetAttribute("ContractGate")
    for _, gate in ipairs(gateFolder:GetChildren()) do
-    if gate:IsA("BasePart") and (gate.Name == "NORTH GATE" or gate.Name == "SOUTH GATE") then
+    if gate:IsA("BasePart") and gate:GetAttribute("ExtractionOpen") then
      local isContract = gate.Name == contractGate
      wanted[gate] = {"EXTRACT  /  " .. gate.Name .. (isContract and "  ★" or ""), isContract and contractColor or cyan}
     end
@@ -407,6 +407,17 @@ local function draw()
  else
   objective = "Vault open: recover an artifact. Gates open soon."
  end
+ local closingGate = state:GetAttribute("ClosingGate")
+ local gateClosesAt = state:GetAttribute("GateClosesAt")
+ local closingNotice
+ if closingGate and gateClosesAt then
+  local gateSeconds = math.max(0, math.ceil(gateClosesAt - workspace:GetServerTimeNow()))
+  if gateSeconds > 0 then
+   closingNotice = string.format("%s closes in %ds. %s stays open.", closingGate, gateSeconds, state:GetAttribute("ContractGate"))
+  else
+   closingNotice = string.format("%s closed. Extract at %s.", closingGate, state:GetAttribute("ContractGate"))
+  end
+ end
  local hazardText = state:GetAttribute("Hazard") or ""
  local firstTip = attr("FirstExpedition") and remain > 340
  if firstTip then objective = "First expedition: follow the orange markers and hold Synchronize at a relay." end
@@ -421,7 +432,9 @@ local function draw()
  local signalProgress = attr("SignalProgress") or 0
  local signalRequired = attr("SignalRequired") or 1
  local signalExpires = attr("SignalExpires")
- if signalProgress == signalRequired then
+ if closingNotice then
+  signal.Text = closingNotice
+ elseif signalProgress == signalRequired then
   signal.Text = "REPEATERS CALIBRATED  /  +15 IF EXTRACTED"
  elseif signalExpires then
   signal.Text = string.format("REPEATERS  %d/%d  /  %ds TO SYNC", signalProgress, signalRequired,
