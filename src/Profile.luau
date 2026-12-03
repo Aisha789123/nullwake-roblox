@@ -41,12 +41,13 @@ end
 function Profile.change(player, operation)
  local session = sessions[player]
  if not session then return false end
- ProfileData.apply(session.data, operation)
+ session.sequence += 1
+ if operation.day then operation.dailyToken = session.id .. ":" .. session.sequence end
+ local dailyBonus = ProfileData.apply(session.data, operation)
  if store then
-  session.sequence += 1
   table.insert(session.pending, {sequence = session.sequence, operation = operation})
  end
- return true
+ return true, dailyBonus, operation.dailyToken
 end
 
 function Profile.save(player)

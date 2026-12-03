@@ -26,6 +26,7 @@ local signalChallenges = {}
 local SIGNAL_BONUS = 15
 local PAIR_WINDOW = 40
 local active={}
+local recentBank = {}
 local recovery = Recovery.new()
 local downed = {}
 local recoveryBags = {}
@@ -158,8 +159,16 @@ local function trail(player)
  local root=character and character:FindFirstChild("HumanoidRootPart")
  if not root then return end
  local old=root:FindFirstChild("IonTrail")
- if old then old.Enabled=player:GetAttribute("NW_Equipped")==true return end
- if player:GetAttribute("NW_Equipped")~=true then return end
+ local ribbon = player:GetAttribute("NW_RibbonEquipped") == true
+ local enabled = ribbon or player:GetAttribute("NW_Equipped") == true
+ local color = ribbon and ColorSequence.new(Color3.fromRGB(191, 224, 255), Color3.fromRGB(165, 121, 255))
+  or ColorSequence.new(Color3.fromRGB(67, 242, 226))
+ if old then
+  old.Enabled = enabled
+  old.Color = color
+  return
+ end
+ if not enabled then return end
  local top=Instance.new("Attachment",root)
  top.Position=Vector3.new(0,.7,.6)
  local bottom=Instance.new("Attachment",root)
@@ -169,7 +178,7 @@ local function trail(player)
  effect.Attachment0=top
  effect.Attachment1=bottom
  effect.Lifetime=.22
- effect.Color=ColorSequence.new(Color3.fromRGB(67,242,226))
+ effect.Color = color
  effect.Transparency=NumberSequence.new(.25,1)
  effect.Parent=root
 end
@@ -206,13 +215,17 @@ local function finish(player,reason,gateName)
  local signalChallenge = signalChallenges[run.teamId]
  local signalCompleted = reason == "Extracted" and signalChallenge and signalChallenge.completed
  if signalCompleted then score += SIGNAL_BONUS end
- local credited=reason~="Extracted" or Profiles.change(player,{
-  kind = "bank",
-  score = score,
-  artifacts = run.artifacts,
-  collection = run.collection,
-  contract = contractCompleted,
- })
+ local credited, dailyBonus, receipt = true, 0, nil
+ if reason == "Extracted" then
+  credited, dailyBonus, receipt = Profiles.change(player, {
+   kind = "bank", score = score, artifacts = run.artifacts, collection = run.collection,
+   contract = contractCompleted, day = math.floor(os.time() / 86400),
+  })
+  recentBank[player] = receipt
+ end
+ attr(player, "DailyBonus", dailyBonus or 0)
+ attr(player, "ScanUntil", nil)
+ attr(player, "ScanReadyAt", nil)
  sendProfile(player)
  attr(player,"Status","Lobby")
  attr(player, "TeamId", nil)
@@ -236,7 +249,15 @@ local function finish(player,reason,gateName)
  attr(player,"Rare",0)
  attr(player, "DroneNotice", nil)
  attr(player, "Result", banked and "Extracted" or (credited and reason or "Profile unavailable"))
- if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
+ if banked then
+  task.spawn(function()
+   if Profiles.save(player) and player.Parent and recentBank[player] == receipt then
+    local saved = Profiles.get(player)
+    if saved and dailyBonus > 0 and saved.dailyToken ~= receipt then attr(player, "DailyBonus", 0) end
+    sendProfile(player)
+   end
+  end)
+ end
  if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted") end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
 end
@@ -294,6 +315,7 @@ Players.PlayerRemoving:Connect(function(player)
  active[player]=nil
  publish()
  lastAction[player]=nil
+ recentBank[player] = nil
  joinedExpedition[player] = nil
  Profiles.close(player)
 end)
@@ -737,6 +759,16 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
+ elseif action == "Scan" and active[player] and not downed[player] then
+  local timestamp = now()
+  if timestamp >= (player:GetAttribute("NW_ScanReadyAt") or 0) then
+   attr(player, "ScanUntil", timestamp + 7)
+   attr(player, "ScanReadyAt", timestamp + 25)
+  end
+ elseif action == "Ribbon" and not active[player] and profile.xp >= 200 then
+  attr(player, "RibbonEquipped", not player:GetAttribute("NW_RibbonEquipped"))
+  attr(player, "Equipped", false)
+  trail(player)
  elseif action=="Ion" and not active[player] then
   if not profile.owned.ion and profile.credits>=30 then
    Profiles.change(player,{kind="buy",item="ion",cost=30})
@@ -745,6 +777,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
   if profile.owned.ion then
    attr(player,"Equipped",not player:GetAttribute("NW_Equipped"))
+   attr(player, "RibbonEquipped", false)
    trail(player)
   end
  end
@@ -855,7 +888,7 @@ local function begin(teams)
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
     for _, key in ipairs({"Banked", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
-     "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass", "ResultRevives"}) do
+     "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass", "ResultRevives", "DailyBonus"}) do
      attr(player, key, 0)
     end
     attr(player, "ResultMap", nil)

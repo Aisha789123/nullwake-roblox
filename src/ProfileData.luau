@@ -1,11 +1,12 @@
 local ProfileData = {}
 
 local RECEIPT_LIFETIME = 7 * 24 * 60 * 60
-local STATS = {"xp", "credits", "extracts", "artifacts", "best", "contracts"}
+local STATS = {"xp", "credits", "extracts", "artifacts", "best", "contracts", "dailyDay"}
 
 function ProfileData.read(stored)
  local data = {owned = {}, collection = {}}
  local source = type(stored) == "table" and stored or {}
+ data.dailyToken = type(source.dailyToken) == "string" and source.dailyToken or nil
  for _, name in ipairs(STATS) do
   local value = source[name]
   data[name] = type(value) == "number" and value >= 0 and value < math.huge and math.floor(value) or 0
@@ -26,6 +27,7 @@ function ProfileData.read(stored)
 end
 
 function ProfileData.apply(data, operation)
+ local dailyBonus = 0
  if operation.kind == "bank" then
   data.xp += operation.score * 2
   data.credits += operation.score
@@ -36,10 +38,17 @@ function ProfileData.apply(data, operation)
    data.collection[artifact] = (data.collection[artifact] or 0) + count
   end
   if operation.contract then data.contracts += 1 end
+  if type(operation.day) == "number" and operation.day > data.dailyDay then
+   dailyBonus = 50
+   data.dailyDay = operation.day
+   data.dailyToken = operation.dailyToken
+   data.xp += dailyBonus
+  end
  elseif operation.kind == "buy" and not data.owned[operation.item] and data.credits >= operation.cost then
   data.credits -= operation.cost
   data.owned[operation.item] = true
  end
+ return dailyBonus
 end
 
 function ProfileData.merge(stored, sessionId, pending, timestamp)

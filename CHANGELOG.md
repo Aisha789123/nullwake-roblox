@@ -59,3 +59,6 @@ Added Meridian power outages, Glacier whiteouts and alternate Glacier relay posi
 
 ## Null Drone
 Added an artifact-tracking patrol drone with scan warning, pursuit, shelter counterplay and a temporary EMP shutdown on Meridian Array.
+
+## Progression
+Added 50 XP for the first successful extraction each UTC day, a free field scanner with cooldown and a cosmetic Glacier ribbon at level 3.

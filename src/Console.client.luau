@@ -167,7 +167,19 @@ local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefin
 local inventoryButton = button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
 local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
 local trainingButton = button(panel, "Start training", 181, function() remote:FireServer("Training") end)
-local ion=button(panel,"Ion trail",181,function() remote:FireServer("Ion") end)
+local ion = button(panel, "Ion trail", 181, function() remote:FireServer("Ion") end, 0, .5)
+local ribbon = button(panel, "Glacier ribbon", 181, function() remote:FireServer("Ribbon") end, .5, .5)
+local scanButton = button(gui, "Scan loot", 0, function() remote:FireServer("Scan") end)
+scanButton.AnchorPoint = Vector2.new(.5, 1)
+scanButton.Position = UDim2.fromScale(.5, .94)
+scanButton.Size = UDim2.fromOffset(154, 38)
+scanButton.Visible = false
+UserInputService.InputBegan:Connect(function(input, processed)
+ if not processed and scanButton.Visible and scanButton.Active
+  and (input.KeyCode == Enum.KeyCode.Q or input.KeyCode == Enum.KeyCode.ButtonY) then
+  remote:FireServer("Scan")
+ end
+end)
 local hud=frame(gui,UDim2.new(1,-24,0,153),UDim2.fromOffset(12,12))
 Instance.new("UISizeConstraint",hud).MaxSize=Vector2.new(405,153)
 local timer=label(hud,"",8,29,22,cyan,true)
@@ -336,6 +348,26 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
    end
   end
  end
+ if active and root and map and (player:GetAttribute("NW_ScanUntil") or 0) > workspace:GetServerTimeNow() then
+  local hits = {}
+  local function gather(folder)
+   if not folder then return end
+   for _, item in folder:GetChildren() do
+    if item:IsA("BasePart") and item.Name == "Crystal" and item.Transparency < 1 then
+     local distance = (item.Position - root.Position).Magnitude
+     if distance <= 58 then table.insert(hits, {item = item, distance = distance}) end
+    end
+   end
+  end
+  gather(map:FindFirstChild("Salvage"))
+  if map == world then gather(map:FindFirstChild("Survey Bunker")) end
+  table.sort(hits, function(left, right) return left.distance < right.distance end)
+  for index = 1, math.min(5, #hits) do
+   local hit = hits[index]
+   wanted[hit.item] = {string.format("SALVAGE · %d st", math.floor(hit.distance + .5)), cyan}
+   waypoint(hit.item)
+  end
+ end
  for target, entry in pairs(waypoints) do
   local goal = wanted[target]
   if not target.Parent then
@@ -438,6 +470,12 @@ local function draw()
  local canReplay = showResult and outcome ~= "Training complete" and (not partyLeader or partyLeader == player.UserId)
  panel.Visible=not active and not training and not showResult
  hud.Visible=active or training
+ scanButton.Visible = active and not downedUntil
+ local scanNow = workspace:GetServerTimeNow()
+ local scanWait = math.max(0, math.ceil((attr("ScanReadyAt") or 0) - scanNow))
+ scanButton.Active = scanWait == 0
+ scanButton.Text = (attr("ScanUntil") or 0) > scanNow and "Scanning loot..."
+  or (scanWait > 0 and ("Scan in " .. scanWait .. "s") or ("Scan loot" .. (UserInputService.KeyboardEnabled and " [Q]" or "")))
  contract.Visible=active
  signal.Visible = active
  hud.Size = UDim2.new(1, -24, 0, training and 129 or 153)
@@ -476,11 +514,13 @@ local function draw()
   end
   artifactResult.Text = trainingComplete and "Recover a sample and use the extraction control." or
    (#artifacts > 0 and table.concat(artifacts, "  ·  ") or "No artifacts recovered.")
-  earnings.Text = trainingComplete and "" or string.format("+%d credits   ·   +%d XP", score, score * 2)
+  earnings.Text = trainingComplete and "" or string.format("+%d credits   ·   +%d XP", score, score * 2 + (attr("DailyBonus") or 0))
   local notes = {}
   if not trainingComplete then
    local relays = attr("ResultRelays") or 0
    if relays > 0 then table.insert(notes, string.format("Synchronized %d relay%s", relays, relays == 1 and "" or "s")) end
+   local dailyBonus = attr("DailyBonus") or 0
+   if dailyBonus > 0 then table.insert(notes, "+" .. dailyBonus .. " daily XP") end
    local revives = attr("ResultRevives") or 0
    if revives > 0 then table.insert(notes, string.format("Revived %d teammate%s", revives, revives == 1 and "" or "s")) end
    local bonus = attr("ContractBonus") or 0
@@ -586,10 +626,15 @@ local function draw()
  inventoryButton.Visible = not training and not profileUnavailable
  guideButton.Visible = not training and not profileUnavailable
  ion.Visible=not profileUnavailable and not training and page=="Locker"
+ ribbon.Visible = ion.Visible
+ local ribbonReady = (attr("xp") or 0) >= 200
+ ribbon.Active = ribbonReady
+ ribbon.TextColor3 = ribbonReady and cyan or muted
+ ribbon.Text = ribbonReady and (attr("RibbonEquipped") and "Unequip ribbon" or "Equip ribbon") or "Ribbon · Level 3"
  local canAfford=attr("Trail") or (attr("credits") or 0)>=30
  ion.Active=canAfford
  ion.TextColor3=canAfford and cyan or muted
- ion.Text=attr("Trail") and (attr("Equipped") and "Unequip ion trail" or "Equip ion trail") or "Unlock ion trail  /  30 credits"
+ ion.Text=attr("Trail") and (attr("Equipped") and "Unequip ion trail" or "Equip ion trail") or "Ion trail · 30 cr"
  if training then
   local recovered = attr("TrainingStep") == 2
   timer.Text = "TRAINING DECK"
@@ -618,7 +663,7 @@ local function draw()
   copy.Text=string.format("Level %d  •  %d XP  •  %d credits\n%d extractions  •  %d artifacts  •  best cargo %d",1+math.floor((attr("xp") or 0)/100),attr("xp") or 0,attr("credits") or 0,attr("extracts") or 0,attr("artifacts") or 0,attr("best") or 0)
  elseif page=="Locker" then
   subtitle.Text="COSMETIC LOCKER"
-  copy.Text=string.format("Ion trail\n%d credits available. Bank salvage to earn more.",attr("credits") or 0)
+  copy.Text=string.format("%d credits available. Glacier ribbon unlocks at level 3.",attr("credits") or 0)
  elseif page == "Inventory" then
   subtitle.Text = "ARTIFACT COLLECTION"
   copy.Text = string.format(
