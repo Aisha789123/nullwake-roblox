@@ -62,3 +62,6 @@ In Solo, verified the lobby training link text and first-round objective tip. A 
 
 ## Gate closing window
 Used a temporary 86-second Studio fixture with a six-second warmup. The final-minute warning appeared. On Meridian an actual hold extracted about four seconds before closure. On Glacier the closed gate lost its prompt and waypoint, its HUD notice named the remaining gate, and extraction through the still-open contract gate succeeded. The first HUD assertion sampled on replication before drawing (AssistantCommand:13); a delayed observation found the warning and the targeted boundary retry passed. Restored and verified the production six-minute source before saving.
+
+## Glacier Duo waypoint verification
+Server & Clients ran two local clients. After a test-only death in Meridian to advance rotation, both requeued and entered Glacier. Each relay interaction reduced the marker count on both clients from three to zero. Player1 recovered Phase Lens for 35, Player2 recovered Signal Archive for 40, and both extracted through North Gate with only their own artifact granted. The first scripted hold targeted the wrong client (AssistantCommand:3: assertion failed!); resolving each MCP client by LocalPlayer identity and retrying once succeeded. Character positioning used Studio commands; interactions used actual client prompt holds.
