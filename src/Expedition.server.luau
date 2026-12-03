@@ -184,7 +184,15 @@ local function finish(player,reason,gateName)
  attr(player,"Status","Lobby")
  attr(player, "TeamId", nil)
  attr(player,"Cargo",0)
- attr(player,"Result",credited and reason or "Profile unavailable")
+ local banked = credited and reason == "Extracted"
+ attr(player, "ResultMap", activeMap.name)
+ attr(player, "ResultMode", matchMode)
+ attr(player, "ResultCargo", run.score)
+ attr(player, "ResultArtifactCount", run.artifacts)
+ attr(player, "ResultRelays", run.relays or 0)
+ for _, artifactId in ipairs({"phaseLens", "signalArchive", "fluxCompass"}) do
+  attr(player, "Result_" .. artifactId, run.collection[artifactId] or 0)
+ end
  attr(player,"Banked",credited and score or 0)
  attr(player,"ContractBonus",credited and contractCompleted and CONTRACT_BONUS or 0)
  attr(player, "SignalBonus", credited and signalCompleted and SIGNAL_BONUS or 0)
@@ -192,6 +200,7 @@ local function finish(player,reason,gateName)
  attr(player, "SignalRequired", nil)
  attr(player, "SignalExpires", nil)
  attr(player,"Rare",0)
+ attr(player, "Result", banked and "Extracted" or (credited and reason or "Profile unavailable"))
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
  if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted") end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
@@ -351,6 +360,8 @@ local function installRelays(map)
  for _, part in ipairs(map.relays) do
  local p=prompt(part,"Synchronize",1.5,function(player,interaction)
   interaction.Enabled=false
+  local run = active[player]
+  run.relays = (run.relays or 0) + 1
   part.Color=Color3.fromRGB(67,242,226)
   part:SetAttribute("Synchronized", true)
   feedback:FireClient(player, "Synchronized")
@@ -672,6 +683,12 @@ local function begin(teams)
     joinedExpedition[player] = true
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
+    for _, key in ipairs({"Banked", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
+     "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass"}) do
+     attr(player, key, 0)
+    end
+    attr(player, "ResultMap", nil)
+    attr(player, "ResultMode", nil)
     position(player, activeMap.spawn + Vector3.new((spawnIndex % 8 - 3.5) * 5, 0, math.floor(spawnIndex / 8) * 5))
     spawnIndex += 1
    end

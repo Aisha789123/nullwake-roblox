@@ -68,3 +68,6 @@ Server & Clients ran two local clients. After a test-only death in Meridian to a
 
 ## Normal-speed play and route readability
 Started Solo through the actual lobby button. Walked at standard speed to a Meridian crystal and North Gate, collected 8 cargo, and banked 8 credits and 16 XP before returning to staging. In the revised build both maps showed gate approach strips and standby signs. Meridian entered the open state; both map-specific hazard warnings rendered four perimeter strips. Verified one distance-marked target and an off-screen turn cue from spawn. Play screenshots are in screenshots/route-meridian.jpg and screenshots/route-glacier.jpg. Glacier was captured before the final gate-status sign was lowered.
+
+## Expedition results
+A Meridian run collected 18 cargo and failed through a QA character death. The result showed 18 unbanked cargo and zero credits and XP. A low-health pulse setup had not eliminated the character (AssistantCommand:5: assertion failed), so the failure path was checked via the character death event. Clicked Queue again and verified previous reward and result fields were clear in Glacier. Completed its three relays, collected one Phase Lens and extracted at North Gate. The card showed 35 cargo secured, Phase Lens, 35 credits, 70 XP and three synchronized relays. Both cards were captured in Play mode.

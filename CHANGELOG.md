@@ -47,3 +47,6 @@ During the final minute the HUD announces which gate will close. That gate close
 
 ## Expedition navigation
 Added a priority waypoint, distance and off-screen turn cue, hazard boundary lighting and physical gate approach lights that match the extraction state.
+
+## Expedition results
+Added a centered result card for successful and failed runs, an itemized artifact list, relay contribution and direct replay.

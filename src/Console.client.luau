@@ -361,12 +361,33 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   end
  end
 end
-local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
-result.AnchorPoint=Vector2.new(.5,.5)
-Instance.new("UISizeConstraint",result).MaxSize=Vector2.new(370,145)
-local summary=label(result,"",9,36,24,cyan,true)
-local earnings=label(result,"",46,34,15,muted,false)
-local dismiss=button(result,"Continue",91,function() remote:FireServer("Dismiss") end)
+local resultShade = Instance.new("Frame")
+resultShade.Size = UDim2.fromScale(1, 1)
+resultShade.BackgroundColor3 = Color3.fromRGB(5, 9, 17)
+resultShade.BackgroundTransparency = .24
+resultShade.BorderSizePixel = 0
+resultShade.Visible = false
+resultShade.Parent = gui
+
+local result = frame(resultShade, UDim2.new(.94, 0, 1, -24), UDim2.fromScale(.5, .5), "ScrollingFrame")
+result.Name = "ExpeditionResults"
+result.AnchorPoint = Vector2.new(.5, .5)
+Instance.new("UISizeConstraint", result).MaxSize = Vector2.new(405, 282)
+result.CanvasSize = UDim2.fromOffset(0, 282)
+result.ScrollingDirection = Enum.ScrollingDirection.Y
+result.ScrollBarImageColor3 = cyan
+result.ScrollBarThickness = 4
+local resultHeader = label(result, "", 12, 21, 12, violet, true)
+local summary = label(result, "", 32, 38, 27, cyan, true)
+local cargoResult = label(result, "", 77, 34, 16, white, true)
+local artifactResult = label(result, "", 111, 44, 13, muted, false)
+local earnings = label(result, "", 158, 33, 17, cyan, true)
+local contribution = label(result, "", 194, 31, 12, muted, false)
+local replay = button(result, "Queue again", 233, function() remote:FireServer("Queue") end, 0, .5)
+local dismiss = button(result, "Return to lobby", 233, function() remote:FireServer("Dismiss") end, .5, .5)
+local resultArtifacts = {
+ {"phaseLens", "Phase Lens"}, {"signalArchive", "Signal Archive"}, {"fluxCompass", "Flux Compass"},
+}
 local function attr(key) return player:GetAttribute("NW_"..key) end
 local previousStatus
 local previousResult
@@ -391,31 +412,62 @@ local function draw()
  local mapName = string.upper(state:GetAttribute("MapName") or "Meridian Array")
  local relayTarget = state:GetAttribute("RelayTarget") or 3
  local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
- panel.Visible=not active and not training
+ local outcome = attr("Result")
+ local showResult = outcome ~= nil and status == "Lobby"
+ local canReplay = showResult and outcome ~= "Training complete" and (not partyLeader or partyLeader == player.UserId)
+ panel.Visible=not active and not training and not showResult
  hud.Visible=active or training
  contract.Visible=active
  signal.Visible = active
  hud.Size = UDim2.new(1, -24, 0, training and 129 or 153)
  exitTraining.Visible=training
- local outcome=attr("Result")
- result.Visible=outcome~=nil and not active
- if outcome and outcome~=previousResult then
-  result.Position=UDim2.new(.5,0,.78,0)
-  TweenService:Create(result,TweenInfo.new(.25,Enum.EasingStyle.Quad),{Position=UDim2.new(.5,0,.72,0)}):Play()
+ resultShade.Visible = showResult
+ replay.Visible = canReplay
+ dismiss.Position = canReplay and UDim2.new(.5, 14, 0, 233) or UDim2.fromOffset(14, 233)
+ dismiss.Size = canReplay and UDim2.new(.5, -19, 0, 38) or UDim2.new(1, -28, 0, 38)
+ if showResult and outcome ~= previousResult then
+  result.CanvasPosition = Vector2.zero
+  result.Position = UDim2.new(.5, 0, .5, 12)
+  TweenService:Create(result, TweenInfo.new(.23, Enum.EasingStyle.Quad), {Position = UDim2.fromScale(.5, .5)}):Play()
  end
  if (status~=previousStatus or outcome~=previousResult) and UserInputService.GamepadEnabled then
-  GuiService.SelectedObject=result.Visible and dismiss or (training and exitTraining or (panel.Visible and (profileUnavailable and retryProfile or play) or nil))
+  GuiService.SelectedObject=showResult and (canReplay and replay or dismiss) or (training and exitTraining or (panel.Visible and (profileUnavailable and retryProfile or play) or nil))
  end
  previousStatus=status
  previousResult=outcome
- summary.Text=outcome or ""
- local score=attr("Banked") or 0
- earnings.Text=outcome=="Extracted" and string.format("%d credits   •   %d XP",score,score*2) or "Unbanked cargo lost."
- if outcome == "Training complete" then earnings.Text = "You recovered a sample and used the extraction control." end
- local bonus = attr("ContractBonus") or 0
- if outcome == "Extracted" and bonus > 0 then earnings.Text ..= string.format("  •  +%d contract", bonus) end
- local signalBonus = attr("SignalBonus") or 0
- if outcome == "Extracted" and signalBonus > 0 then earnings.Text ..= string.format("  •  +%d signal", signalBonus) end
+ if showResult then
+  local success = outcome == "Extracted"
+  local trainingComplete = outcome == "Training complete"
+  local cargo = attr("ResultCargo") or 0
+  local score = attr("Banked") or 0
+  resultHeader.Text = trainingComplete and "FIELD TRAINING" or string.upper(
+   (attr("ResultMap") or "Expedition") .. "  /  " .. (attr("ResultMode") or mode))
+  summary.Text = success and "Extraction complete" or outcome
+  summary.TextColor3 = (success or trainingComplete) and cyan or Color3.fromRGB(255, 171, 120)
+  cargoResult.Text = trainingComplete and "Practice route complete." or string.format(
+   "%d cargo %s  ·  %d artifact%s %s", cargo, success and "secured" or "unbanked",
+   attr("ResultArtifactCount") or 0, (attr("ResultArtifactCount") or 0) == 1 and "" or "s",
+   success and "secured" or "unbanked")
+  local artifacts = {}
+  for _, artifact in ipairs(resultArtifacts) do
+   local count = attr("Result_" .. artifact[1]) or 0
+   if count > 0 then table.insert(artifacts, artifact[2] .. (count > 1 and (" ×" .. count) or "")) end
+  end
+  artifactResult.Text = trainingComplete and "Recover a sample and use the extraction control." or
+   (#artifacts > 0 and table.concat(artifacts, "  ·  ") or "No artifacts recovered.")
+  earnings.Text = trainingComplete and "" or string.format("+%d credits   ·   +%d XP", score, score * 2)
+  local notes = {}
+  if not trainingComplete then
+   local relays = attr("ResultRelays") or 0
+   if relays > 0 then table.insert(notes, string.format("Synchronized %d relay%s", relays, relays == 1 and "" or "s")) end
+   local bonus = attr("ContractBonus") or 0
+   if bonus > 0 then table.insert(notes, "+" .. bonus .. " contract") end
+   local signalBonus = attr("SignalBonus") or 0
+   if signalBonus > 0 then table.insert(notes, "+" .. signalBonus .. " repeater") end
+   if #notes == 0 then table.insert(notes, success and "Cargo deposited in staging." or "Unbanked cargo was lost.") end
+  end
+  contribution.Text = table.concat(notes, "  ·  ")
+ end
  timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
  local teamId = attr("TeamId")
  local teammates = 0
