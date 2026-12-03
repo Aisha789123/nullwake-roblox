@@ -311,6 +311,7 @@ local function installRelays(map)
  local p=prompt(part,"Synchronize",1.5,function(_,interaction)
   interaction.Enabled=false
   part.Color=Color3.fromRGB(67,242,226)
+  part:SetAttribute("Synchronized", true)
   relayCount+=1
   if relayCount==#relays then
    for item,itemPrompt in pairs(stock) do
@@ -553,6 +554,7 @@ local function begin(teams)
  end
  for item,p in pairs(switches) do
   item.Color=Color3.fromRGB(255,182,82)
+  item:SetAttribute("Synchronized", false)
   p.Enabled=true
  end
  local spawnIndex = 0

@@ -177,6 +177,86 @@ local contract = label(hud, "", 91, 33, 12, violet, true)
 local signal = label(hud, "", 120, 29, 12, violet, true)
 local exitTraining = button(hud, "Return to lobby", 92, function() remote:FireServer("Training") end)
 exitTraining.Size = UDim2.new(1, -28, 0, 30)
+local world = workspace:WaitForChild("Nullwake")
+local waypoints = {}
+local relayColor = Color3.fromRGB(255, 182, 82)
+local contractColor = Color3.fromRGB(255, 163, 77)
+local function waypoint(target)
+ local entry = waypoints[target]
+ if entry then return entry end
+ local board = Instance.new("BillboardGui")
+ board.Name = "NullwakeWaypoint"
+ board.ResetOnSpawn = false
+ board.AlwaysOnTop = true
+ board.LightInfluence = 0
+ board.Size = UDim2.fromOffset(170, 24)
+ board.StudsOffsetWorldSpace = Vector3.new(0, string.find(target.Name, "GATE") and 9 or 5, 0)
+ board.Adornee = target
+ board.Enabled = false
+ board.Parent = player.PlayerGui
+ local text = Instance.new("TextLabel")
+ text.Size = UDim2.fromScale(1, 1)
+ text.BackgroundColor3 = navy
+ text.BackgroundTransparency = .25
+ text.Font = Enum.Font.GothamBold
+ text.TextSize = 12
+ text.Parent = board
+ Instance.new("UICorner", text).CornerRadius = UDim.new(0, 6)
+ entry = {board = board, text = text}
+ waypoints[target] = entry
+ return entry
+end
+
+-- Marks the next objective in the world so new players know where to go.
+local function updateWaypoints(active, gatesOpen)
+ local wanted = {}
+ local mapName = state:GetAttribute("MapName")
+ local map = world
+ if mapName == "Glacier Relay" then map = world:FindFirstChild("Glacier Relay") end
+ if active and map then
+  local relayCount = state:GetAttribute("Relays") or 0
+  local relayTarget = state:GetAttribute("RelayTarget") or 3
+  local relays = map:FindFirstChild("Relays")
+  local salvage = map:FindFirstChild("Salvage")
+  local gateFolder = map:FindFirstChild("Gates")
+  if relays and relayCount < relayTarget then
+   for _, relay in ipairs(relays:GetChildren()) do
+    if relay:IsA("BasePart") and relay:GetAttribute("Synchronized") ~= true then
+     wanted[relay] = {"SYNC RELAY", relayColor}
+    end
+   end
+  elseif salvage then
+   for _, item in ipairs(salvage:GetChildren()) do
+    if item.Name == "Artifact" and item:IsA("BasePart") and item.Transparency < 1 then
+     wanted[item] = {"VAULT ARTIFACT", violet}
+    end
+   end
+  end
+  if gatesOpen and gateFolder then
+   local contractGate = state:GetAttribute("ContractGate")
+   for _, gate in ipairs(gateFolder:GetChildren()) do
+    if gate:IsA("BasePart") and (gate.Name == "NORTH GATE" or gate.Name == "SOUTH GATE") then
+     local isContract = gate.Name == contractGate
+     wanted[gate] = {"EXTRACT  /  " .. gate.Name .. (isContract and "  ★" or ""), isContract and contractColor or cyan}
+    end
+   end
+  end
+ end
+ for target in pairs(wanted) do waypoint(target) end
+ for target, entry in pairs(waypoints) do
+  local goal = wanted[target]
+  if not target.Parent then
+   entry.board:Destroy()
+   waypoints[target] = nil
+  elseif goal then
+   entry.text.Text = goal[1]
+   entry.text.TextColor3 = goal[2]
+   entry.board.Enabled = true
+  else
+   entry.board.Enabled = false
+  end
+ end
+end
 local result=frame(gui,UDim2.new(.9,0,0,145),UDim2.new(.5,0,.75,0))
 result.AnchorPoint=Vector2.new(.5,.5)
 Instance.new("UISizeConstraint",result).MaxSize=Vector2.new(370,145)
@@ -243,7 +323,18 @@ local function draw()
  inventory.Text = string.format("CARGO %d  /  RELAYS %d OF %d  /  %s%s",
   attr("Cargo") or 0, state:GetAttribute("Relays") or 0, relayTarget, phaseMode or "Solo",
   teammates > 0 and (" +" .. teammates) or "")
- alert.Text=state:GetAttribute("Hazard")~="" and (state:GetAttribute("Hazard") or "") or (gates and "Extract at the north or south gate." or "Recover crystals in " .. mapName .. ".")
+ local relayCount = state:GetAttribute("Relays") or 0
+ local objective
+ if gates then
+  objective = "Gates open: hold Extract at the north or south gate."
+ elseif relayCount < relayTarget then
+  objective = string.format("Recover crystals. Sync the orange relays (%d/%d) to open the vault.", relayCount, relayTarget)
+ else
+  objective = "Vault open: recover an artifact. Gates open soon."
+ end
+ local hazardText = state:GetAttribute("Hazard") or ""
+ alert.Text = hazardText ~= "" and hazardText or objective
+ updateWaypoints(active, gates)
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
   state:GetAttribute("Condition") or "",

@@ -35,3 +35,6 @@ Added crew dispatch and field training areas with distinct lighting, floor marki
 
 ## Glacier Relay
 Added a second playable map with ice shelter routes, salvage, a cryogenic hazard and map rotation.
+
+## Objective waypoints
+Added world markers that point to unsynchronized relays, unlocked vault artifacts and the open extraction gates, with a star on the contract gate. The HUD now states the next step: sync relays, recover an artifact, or extract. Relays carry a Synchronized attribute so clients can see which ones are still open.
