@@ -6,6 +6,10 @@ local world=workspace:WaitForChild("Nullwake")
 local remote=Instance.new("RemoteEvent")
 remote.Name="NullwakeAction"
 remote.Parent=ReplicatedStorage
+local feedback = Instance.new("RemoteEvent")
+feedback.Name = "NullwakeFeedback"
+feedback.Parent = ReplicatedStorage
+local joinedExpedition = {}
 local state=Instance.new("Folder")
 state.Name="NullwakeState"
 state.Parent=ReplicatedStorage
@@ -155,6 +159,7 @@ local function finish(player,reason,gateName)
  attr(player, "SignalExpires", nil)
  attr(player,"Rare",0)
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
+ if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted") end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
 end
 local function loadProfile(player)
@@ -209,6 +214,7 @@ Players.PlayerRemoving:Connect(function(player)
  active[player]=nil
  publish()
  lastAction[player]=nil
+ joinedExpedition[player] = nil
  Profiles.close(player)
 end)
 game:BindToClose(function()
@@ -260,6 +266,7 @@ local function installSalvage(map)
    attr(player, "Rare", run.rare)
   end
   attr(player,"Cargo",run.score)
+  feedback:FireClient(player, "Cargo", value, part.Position)
   end, nil, map)
   p.Enabled = false
   map.stock[part] = p
@@ -308,10 +315,11 @@ end
 local function installRelays(map)
  map.switches = {}
  for _, part in ipairs(map.relays) do
- local p=prompt(part,"Synchronize",1.5,function(_,interaction)
+ local p=prompt(part,"Synchronize",1.5,function(player,interaction)
   interaction.Enabled=false
   part.Color=Color3.fromRGB(67,242,226)
   part:SetAttribute("Synchronized", true)
+  feedback:FireClient(player, "Synchronized")
   relayCount+=1
   if relayCount==#relays then
    for item,itemPrompt in pairs(stock) do
@@ -571,6 +579,9 @@ local function begin(teams)
     attr(player, "SignalProgress", 0)
     attr(player, "SignalRequired", signalChallenges[nextTeamId].required)
     attr(player, "SignalExpires", nil)
+    local profile = Profiles.get(player)
+    attr(player, "FirstExpedition", not joinedExpedition[player] and profile.extracts == 0)
+    joinedExpedition[player] = true
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
     position(player, activeMap.spawn + Vector3.new((spawnIndex % 8 - 3.5) * 5, 0, math.floor(spawnIndex / 8) * 5))
@@ -649,6 +660,7 @@ while task.wait(.25) do
      local humanoid=char and char:FindFirstChildOfClass("Humanoid")
      if root and humanoid and math.abs(root.Position.X - activeMap.hazardCenter.X) < pulseWidth
       and math.abs(root.Position.Z - activeMap.hazardCenter.Z) < activeMap.hazardDepth then
+      feedback:FireClient(player, "Pulse")
       humanoid:TakeDamage(activeMap.hazardDamage)
      end
     end

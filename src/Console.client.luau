@@ -178,6 +178,81 @@ local signal = label(hud, "", 120, 29, 12, violet, true)
 local exitTraining = button(hud, "Return to lobby", 92, function() remote:FireServer("Training") end)
 exitTraining.Size = UDim2.new(1, -28, 0, 30)
 local world = workspace:WaitForChild("Nullwake")
+local Debris = game:GetService("Debris")
+local RunService = game:GetService("RunService")
+local SoundService = game:GetService("SoundService")
+local feedback = ReplicatedStorage:WaitForChild("NullwakeFeedback")
+local feedbackSound = Instance.new("Sound")
+feedbackSound.Name = "NullwakeFeedbackChime"
+feedbackSound.SoundId = "rbxassetid://4110925712"
+feedbackSound.Volume = .32
+feedbackSound.Parent = SoundService
+
+local extractionGlow = Instance.new("Frame")
+extractionGlow.Name = "ExtractionGlow"
+extractionGlow.BackgroundColor3 = cyan
+extractionGlow.BackgroundTransparency = 1
+extractionGlow.Size = UDim2.fromScale(1, 1)
+extractionGlow.ZIndex = 0
+extractionGlow.Parent = gui
+
+local function showCargo(value, position)
+ local anchor = Instance.new("Attachment")
+ anchor.Name = "NullwakeCargoFeedback"
+ anchor.Parent = workspace.Terrain
+ anchor.WorldPosition = position
+ local board = Instance.new("BillboardGui")
+ board.Adornee = anchor
+ board.AlwaysOnTop = true
+ board.Size = UDim2.fromOffset(130, 32)
+ board.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+ board.Parent = anchor
+ local title = Instance.new("TextLabel")
+ title.Size = UDim2.fromScale(1, 1)
+ title.BackgroundTransparency = 1
+ title.TextColor3 = cyan
+ title.TextStrokeTransparency = .25
+ title.Font = Enum.Font.GothamBold
+ title.TextSize = 19
+ title.Text = string.format("+%d CARGO", value)
+ title.Parent = board
+ local info = TweenInfo.new(.85, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+ TweenService:Create(board, info, {StudsOffsetWorldSpace = Vector3.new(0, 5.5, 0)}):Play()
+ TweenService:Create(title, info, {TextTransparency = 1, TextStrokeTransparency = 1}):Play()
+ Debris:AddItem(anchor, .95)
+end
+
+local function shakeCamera()
+ local started = os.clock()
+ RunService:BindToRenderStep("NullwakePulse", Enum.RenderPriority.Camera.Value + 1, function()
+  local elapsed = os.clock() - started
+  local camera = workspace.CurrentCamera
+  if elapsed >= .27 or not camera then
+   RunService:UnbindFromRenderStep("NullwakePulse")
+   return
+  end
+  local strength = 1 - elapsed / .27
+  camera.CFrame *= CFrame.Angles(math.sin(elapsed * 58) * .007 * strength, 0, math.cos(elapsed * 46) * .005 * strength)
+ end)
+end
+
+local chimeSpeed = {Cargo = 1.24, Synchronized = .92, Extracted = .72}
+feedback.OnClientEvent:Connect(function(kind, value, position)
+ local speed = chimeSpeed[kind]
+ if speed then
+  feedbackSound.PlaybackSpeed = speed
+  feedbackSound:Stop()
+  feedbackSound:Play()
+ end
+ if kind == "Cargo" then
+  showCargo(value, position)
+ elseif kind == "Pulse" then
+  shakeCamera()
+ elseif kind == "Extracted" then
+  extractionGlow.BackgroundTransparency = .76
+  TweenService:Create(extractionGlow, TweenInfo.new(.55), {BackgroundTransparency = 1}):Play()
+ end
+end)
 local waypoints = {}
 local relayColor = Color3.fromRGB(255, 182, 82)
 local contractColor = Color3.fromRGB(255, 163, 77)
@@ -333,6 +408,8 @@ local function draw()
   objective = "Vault open: recover an artifact. Gates open soon."
  end
  local hazardText = state:GetAttribute("Hazard") or ""
+ local firstTip = attr("FirstExpedition") and remain > 340
+ if firstTip then objective = "First expedition: follow the orange markers and hold Synchronize at a relay." end
  alert.Text = hazardText ~= "" and hazardText or objective
  updateWaypoints(active, gates)
  contract.Text = string.format(
@@ -423,7 +500,7 @@ local function draw()
   local queueLabel = queuedMode or mode
   local notice = attr("PartyNotice")
   copy.Text = string.format("%s  /  %d in queue%s", queueLabel, state:GetAttribute("Queued" .. queueLabel) or 0,
-   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or "\nEnter. Discover. Survive. Escape."))
+   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or ((attr("extracts") or 0) == 0 and "\nNew operator? Open Guide → Start training." or "\nEnter. Discover. Survive. Escape.")))
  end
 end
 draw()
