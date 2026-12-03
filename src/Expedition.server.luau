@@ -3,6 +3,7 @@ local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Profiles=require(script.Parent.NullwakeProfile)
 local Party = require(script.Parent.NullwakeParty)
 local Recovery = require(script.Parent.NullwakeRecovery)
+local Drone = require(script.Parent.NullwakeDrone)
 local world=workspace:WaitForChild("Nullwake")
 local remote=Instance.new("RemoteEvent")
 remote.Name="NullwakeAction"
@@ -48,6 +49,8 @@ local maps = {
 }
 local mapCursor = 1
 local activeMap
+local drone
+local warnedOperator
 local loot, relays, stock, switches, doors
 local phase="Lobby"
 local deadline=0
@@ -231,6 +234,7 @@ local function finish(player,reason,gateName)
  attr(player, "SignalRequired", nil)
  attr(player, "SignalExpires", nil)
  attr(player,"Rare",0)
+ attr(player, "DroneNotice", nil)
  attr(player, "Result", banked and "Extracted" or (credited and reason or "Profile unavailable"))
  if credited and reason=="Extracted" then task.spawn(Profiles.save,player) end
  if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted") end
@@ -412,6 +416,30 @@ local function applyHazardDamage(player, humanoid, damage)
  feedback:FireClient(player, "Pulse")
  if humanoid.Health <= damage and tryDown(player, humanoid) then return end
  humanoid:TakeDamage(damage)
+end
+
+local function updateDrone(timestamp)
+ if not drone then return end
+ local candidates = {}
+ for player, run in pairs(active) do
+  local character = player.Character
+  local root = character and character:FindFirstChild("HumanoidRootPart")
+  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+  if run.artifacts > 0 and not downed[player] and root and humanoid and humanoid.Health > 0 then
+   table.insert(candidates, {player = player, root = root, humanoid = humanoid})
+  end
+ end
+ drone:step(timestamp, candidates, function(player, humanoid) applyHazardDamage(player, humanoid, 12) end)
+ if drone.mode ~= "Offline" and not drone.interaction.Enabled then drone.interaction.Enabled = true end
+ local target = drone.target
+ if warnedOperator ~= target then
+  if warnedOperator and warnedOperator.Parent then attr(warnedOperator, "DroneNotice", nil) end
+  warnedOperator = target
+ end
+ if target then
+  local notice = drone.mode == "Warning" and "DRONE SCAN LOCK  /  BREAK LINE OF SIGHT" or "DRONE PURSUIT  /  USE THE EMP PANEL"
+  if target:GetAttribute("NW_DroneNotice") ~= notice then attr(target, "DroneNotice", notice) end
+ end
 end
 
 local function installSalvage(map)
@@ -801,6 +829,12 @@ local function begin(teams)
   item:SetAttribute("Synchronized", false)
   p.Enabled=true
  end
+ if activeMap.name == "Meridian Array" then
+  drone = Drone.new(activeMap)
+  drone.interaction = prompt(drone.panel, "Disrupt drone", 1.35, function(_, interaction)
+   if drone:disable(now()) then interaction.Enabled = false end
+  end, nil, activeMap)
+ end
  local spawnIndex = 0
  for _, team in ipairs(teams) do
   nextTeamId += 1
@@ -875,6 +909,8 @@ end
 local function endRound()
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)
+ if drone then drone:destroy() drone = nil end
+ warnedOperator = nil
  for bag in pairs(recoveryBags) do bag:Destroy() end
  table.clear(recoveryBags)
  recovery = Recovery.new()
@@ -938,6 +974,7 @@ while task.wait(.25) do
    endRound()
   else
    updateWeather(t)
+   updateDrone(t)
    if not gatesOpen and t >= gateOpensAt then
     gatesOpen=true
     for name, prompt in pairs(doors) do

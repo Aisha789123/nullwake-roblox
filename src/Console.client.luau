@@ -531,7 +531,7 @@ local function draw()
   alert.Text = string.format("DOWNED  /  TEAMMATE CAN REVIVE IN %ds",
    math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow())))
  else
-  alert.Text = hazardText ~= "" and hazardText or routeHint or objective
+  alert.Text = hazardText ~= "" and hazardText or attr("DroneNotice") or routeHint or objective
  end
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",

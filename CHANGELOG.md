@@ -56,3 +56,6 @@ Added a 15-second revive window after a lethal expedition hazard for players wit
 
 ## Map conditions
 Added Meridian power outages, Glacier whiteouts and alternate Glacier relay positions. The whiteout slows exposed travel and shelters remove the penalty.
+
+## Null Drone
+Added an artifact-tracking patrol drone with scan warning, pursuit, shelter counterplay and a temporary EMP shutdown on Meridian Array.
