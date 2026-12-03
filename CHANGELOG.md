@@ -50,3 +50,6 @@ Added a priority waypoint, distance and off-screen turn cue, hazard boundary lig
 
 ## Expedition results
 Added a centered result card for successful and failed runs, an itemized artifact list, relay contribution and direct replay.
+
+## Team recovery
+Added a 15-second revive window after a lethal expedition hazard for players with a standing teammate. A timed-out player drops a bag that a living teammate can claim once. The result card recognizes revives.

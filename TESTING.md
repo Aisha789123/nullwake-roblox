@@ -71,3 +71,6 @@ Started Solo through the actual lobby button. Walked at standard speed to a Meri
 
 ## Expedition results
 A Meridian run collected 18 cargo and failed through a QA character death. The result showed 18 unbanked cargo and zero credits and XP. A low-health pulse setup had not eliminated the character (AssistantCommand:5: assertion failed), so the failure path was checked via the character death event. Clicked Queue again and verified previous reward and result fields were clear in Glacier. Completed its three relays, collected one Phase Lens and extracted at North Gate. The card showed 35 cargo secured, Phase Lens, 35 credits, 70 XP and three synchronized relays. Both cards were captured in Play mode.
+
+## Team recovery
+Two Studio clients matched as Duo with a temporary shorter pulse cadence. A real lethal pulse downed Player1 with eight cargo. A Player2 hold revived them in the 15-second window and kept all cargo with Player1. A later lethal pulse expired and spawned one bag, which Player2 recovered once and banked for exactly eight credits with one revive credited. Player1 received zero. The Solo regression used a lethal Glacier surge and immediately ended the run without a revive window or bag. Server log was empty. Production pulse cadence was restored before saving. Quad Squad and disconnected-player recovery were not exercised.

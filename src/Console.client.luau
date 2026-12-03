@@ -394,6 +394,7 @@ local previousResult
 local function draw()
  local status=attr("Status")
  local active=status=="Expedition"
+ local downedUntil = attr("DownedUntil")
  local training = status == "Training"
  local profileUnavailable = status == "Profile unavailable"
  local phase=state:GetAttribute("Phase")
@@ -460,6 +461,8 @@ local function draw()
   if not trainingComplete then
    local relays = attr("ResultRelays") or 0
    if relays > 0 then table.insert(notes, string.format("Synchronized %d relay%s", relays, relays == 1 and "" or "s")) end
+   local revives = attr("ResultRevives") or 0
+   if revives > 0 then table.insert(notes, string.format("Revived %d teammate%s", revives, revives == 1 and "" or "s")) end
    local bonus = attr("ContractBonus") or 0
    if bonus > 0 then table.insert(notes, "+" .. bonus .. " contract") end
    local signalBonus = attr("SignalBonus") or 0
@@ -503,8 +506,13 @@ local function draw()
  local hazardText = state:GetAttribute("Hazard") or ""
  local firstTip = attr("FirstExpedition") and remain > 340
  if firstTip then objective = "First expedition: follow the orange markers and hold Synchronize at a relay." end
- local routeHint = updateWaypoints(active, gates, preferExtraction)
- alert.Text = hazardText ~= "" and hazardText or routeHint or objective
+ local routeHint = updateWaypoints(active and not downedUntil, gates, preferExtraction)
+ if downedUntil then
+  alert.Text = string.format("DOWNED  /  TEAMMATE CAN REVIVE IN %ds",
+   math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow())))
+ else
+  alert.Text = hazardText ~= "" and hazardText or routeHint or objective
+ end
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
   state:GetAttribute("Condition") or "",

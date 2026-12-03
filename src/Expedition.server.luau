@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Profiles=require(script.Parent.NullwakeProfile)
 local Party = require(script.Parent.NullwakeParty)
+local Recovery = require(script.Parent.NullwakeRecovery)
 local world=workspace:WaitForChild("Nullwake")
 local remote=Instance.new("RemoteEvent")
 remote.Name="NullwakeAction"
@@ -24,6 +25,9 @@ local signalChallenges = {}
 local SIGNAL_BONUS = 15
 local PAIR_WINDOW = 40
 local active={}
+local recovery = Recovery.new()
+local downed = {}
+local recoveryBags = {}
 local lastAction={}
 local glacier = world:WaitForChild("Glacier Relay")
 local maps = {
@@ -163,9 +167,20 @@ local function position(player,destination)
  local character=player.Character
  if character then character:PivotTo(CFrame.new(destination)) end
 end
+local function clearDowned(player)
+ local entry = downed[player]
+ if not entry then return end
+ downed[player] = nil
+ entry.prompt:Destroy()
+ if entry.root.Parent then entry.root.Anchored = entry.wasAnchored end
+ player:SetAttribute("NW_DownedUntil", nil)
+ recovery:cancel(player.UserId)
+end
+
 local function finish(player,reason,gateName)
  local run=active[player]
  if not run then return end
+ clearDowned(player)
  active[player]=nil
  local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
@@ -190,6 +205,7 @@ local function finish(player,reason,gateName)
  attr(player, "ResultCargo", run.score)
  attr(player, "ResultArtifactCount", run.artifacts)
  attr(player, "ResultRelays", run.relays or 0)
+ attr(player, "ResultRevives", run.revives or 0)
  for _, artifactId in ipairs({"phaseLens", "signalArchive", "fluxCompass"}) do
   attr(player, "Result_" .. artifactId, run.collection[artifactId] or 0)
  end
@@ -254,6 +270,7 @@ Players.PlayerRemoving:Connect(function(player)
  local entry = queuedByPlayer[player]
  if entry then removeQueueEntry(entry) end
  Party.remove(player)
+ clearDowned(player)
  active[player]=nil
  publish()
  lastAction[player]=nil
@@ -283,10 +300,104 @@ local function prompt(part,action,hold,callback,anchor,map)
  p.RequiresLineOfSight=false
  p.Parent=anchor or part
  p.Triggered:Connect(function(player)
-  if (not map or activeMap == map) and p.Enabled and active[player] and nearby(player,anchor and anchor.WorldPosition or part.Position) then callback(player,p) end
+  if (not map or activeMap == map) and p.Enabled and active[player] and not downed[player] and nearby(player,anchor and anchor.WorldPosition or part.Position) then callback(player,p) end
  end)
  return p
 end
+local function spawnRecoveryBag(player, run, position)
+ if run.score == 0 then return end
+ local ownerId = player.UserId
+ local map = activeMap
+ local bag = Instance.new("Part")
+ bag.Name = "Dropped cargo"
+ bag.Anchored = true
+ bag.CanCollide = false
+ bag.Size = Vector3.new(2.4, 1.65, 1.4)
+ bag.Color = Color3.fromRGB(182, 125, 251)
+ bag.Material = Enum.Material.Neon
+ bag.Position = Vector3.new(position.X, math.max(.85, position.Y - 2), position.Z)
+ bag.Parent = map.terrain
+ recoveryBags[bag] = true
+ prompt(bag, "Recover cargo", 1.25, function(helper, interaction)
+  local survivor = active[helper]
+  local cargo = recovery:claim(ownerId, helper.UserId, survivor.teamId)
+  if not cargo then return end
+  interaction.Enabled = false
+  recoveryBags[bag] = nil
+  survivor.score += cargo.score
+  survivor.rare += cargo.rare
+  survivor.artifacts += cargo.artifacts
+  for artifactId, count in pairs(cargo.collection) do
+   survivor.collection[artifactId] = (survivor.collection[artifactId] or 0) + count
+  end
+  attr(helper, "Cargo", survivor.score)
+  attr(helper, "Rare", survivor.rare)
+  feedback:FireClient(helper, "Cargo", cargo.score, bag.Position)
+  bag:Destroy()
+ end, nil, map)
+end
+
+local function findRescuer(player, run)
+ for helper, candidate in pairs(active) do
+  local humanoid = helper.Character and helper.Character:FindFirstChildOfClass("Humanoid")
+  if helper ~= player and candidate.teamId == run.teamId and not downed[helper] and humanoid and humanoid.Health > 0 then
+   return true
+  end
+ end
+ return false
+end
+
+local function tryDown(player, humanoid)
+ local run = active[player]
+ local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if matchMode == "Solo" or not root or not run or not findRescuer(player, run) then return false end
+ local expires = recovery:down(player.UserId, run.teamId, now())
+ if not expires then return false end
+
+ local revive = Instance.new("ProximityPrompt")
+ revive.Name = "RevivePrompt"
+ revive.ObjectText = player.DisplayName
+ revive.ActionText = "Revive"
+ revive.HoldDuration = 2
+ revive.MaxActivationDistance = 11
+ revive.RequiresLineOfSight = false
+ local entry = {root = root, wasAnchored = root.Anchored, prompt = revive}
+ downed[player] = entry
+ humanoid.Health = 1
+ root.Anchored = true
+ attr(player, "DownedUntil", expires)
+ revive.Parent = root
+
+ revive.Triggered:Connect(function(helper)
+  local survivor = active[helper]
+  if not survivor or downed[helper] or downed[player] ~= entry or not nearby(helper, root.Position) then return end
+  if not recovery:revive(player.UserId, helper.UserId, survivor.teamId, now()) then return end
+  clearDowned(player)
+  humanoid.Health = math.max(1, humanoid.MaxHealth * .4)
+  survivor.revives = (survivor.revives or 0) + 1
+ end)
+
+ task.delay(math.max(0, expires - now()) + .04, function()
+  if downed[player] ~= entry or active[player] ~= run then return end
+  if not recovery:eliminate(player.UserId, now(), run) then return end
+  local dropPosition = root.Position
+  clearDowned(player)
+  spawnRecoveryBag(player, run, dropPosition)
+  finish(player, "Signal lost")
+  humanoid.Health = 0
+ end)
+ return true
+end
+
+local function applyHazardDamage(player, humanoid, damage)
+ if downed[player] then return end
+ local character = player.Character
+ if character and character:FindFirstChildOfClass("ForceField") then return end
+ feedback:FireClient(player, "Pulse")
+ if humanoid.Health <= damage and tryDown(player, humanoid) then return end
+ humanoid:TakeDamage(damage)
+end
+
 local function installSalvage(map)
  map.stock = {}
  for _, part in ipairs(map.loot) do
@@ -684,7 +795,7 @@ local function begin(teams)
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
     for _, key in ipairs({"Banked", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
-     "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass"}) do
+     "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass", "ResultRevives"}) do
      attr(player, key, 0)
     end
     attr(player, "ResultMap", nil)
@@ -699,6 +810,9 @@ end
 local function endRound()
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)
+ for bag in pairs(recoveryBags) do bag:Destroy() end
+ table.clear(recoveryBags)
+ recovery = Recovery.new()
  for p in pairs(stock) do stock[p].Enabled=false end
  for _,p in pairs(switches) do p.Enabled=false end
  for _, prompt in pairs(doors) do
@@ -786,8 +900,7 @@ while task.wait(.25) do
      local humanoid=char and char:FindFirstChildOfClass("Humanoid")
      if root and humanoid and math.abs(root.Position.X - activeMap.hazardCenter.X) < pulseWidth
       and math.abs(root.Position.Z - activeMap.hazardCenter.Z) < activeMap.hazardDepth then
-      feedback:FireClient(player, "Pulse")
-      humanoid:TakeDamage(activeMap.hazardDamage)
+      applyHazardDamage(player, humanoid, activeMap.hazardDamage)
      end
     end
     pulseAt=0
