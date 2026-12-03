@@ -40,3 +40,13 @@ Visually inspected Crew Dispatch in the saved Studio build and captured it witho
 
 ## Glacier Relay rotation
 In a single-client Studio session, entered Meridian at its original spawn, used a test-only death to end the round, and confirmed the next destination became Glacier Relay. Entered Glacier, recovered an amber crystal for 18 cargo, saw damage in the cryogenic surge zone, and verified Meridian loot and gates remained disabled. Extracted via Glacier North Gate for 18 credits and 36 XP and confirmed the next destination returned to Meridian. Staged the character with Studio commands and used client prompt holds for recovery and extraction. Glacier's full relay vault and multiplayer routing still need dedicated passes.
+
+## Awaiting Studio playtest: objective waypoints and Glacier vault route
+Written outside Studio and not yet played. Replace `NullwakeConsole` and `NullwakeExpedition` with the files in `src/`, then check:
+- Solo on Glacier Relay: three SYNC RELAY markers appear in the shelters, each disappears after Synchronize, and the HUD counts 0/3 to 3/3.
+- After the third relay, VAULT ARTIFACT markers appear on the three vault orbs and each marker goes away once recovered.
+- When the gates open, both gates show EXTRACT markers and the contract gate has a star. Extracting still returns to the lobby with the right reward.
+- In training and in the lobby no markers are visible.
+- Duo or Squad on Glacier Relay: one player syncs a relay and the marker disappears for every teammate. Two players recover different artifacts and each is credited once.
+- Repeat one round on Meridian Array to confirm its relays and gates are marked too.
+- The Studio output log stays free of errors.
