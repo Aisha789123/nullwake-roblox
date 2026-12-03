@@ -50,3 +50,9 @@ Written outside Studio and not yet played. Replace `NullwakeConsole` and `Nullwa
 - Duo or Squad on Glacier Relay: one player syncs a relay and the marker disappears for every teammate. Two players recover different artifacts and each is credited once.
 - Repeat one round on Meridian Array to confirm its relays and gates are marked too.
 - The Studio output log stays free of errors.
+
+### Multiplayer UI blocker
+Computer Use reported that the point was over msedge.exe, not target RobloxStudioBeta.exe. Re-activation returned "user input was detected in this window; call get_window_state before continuing". A fresh observation still showed the unrelated foreground window. No further desktop input was sent. The Glacier Duo/Squad marker and independent artifact award tests remain pending. Waypoint commits are held from origin/main.
+
+### Solo waypoint pass
+Meridian showed three relay waypoints, two gate waypoints and exactly one contract star. Glacier's relay waypoints decreased from three to zero, then three artifact waypoints appeared. The Phase Lens waypoint disappeared after collection. Glacier North Gate banked 35 credits and 70 XP, with one Phase Lens. No waypoints were visible in the lobby or training. The first scripted hold did not activate from its staging position (AssistantCommand:6: 3); one retry from the opposite side succeeded. Output included an Assistant plugin version warning and the test assertion; no expedition script errors were observed. The Duo or Squad pass remains pending.
