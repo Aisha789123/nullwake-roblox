@@ -74,3 +74,4 @@ Meridian gives an optional 25-credit repeater detour, marked after the first pic
 The vault names its relics and their value. The Compass has a distinct needle and Queue again remains fixed under the scrollable result.
 Glacier points to nearby starting salvage and explains the choice between recovery and the relay route.
 Meridian repeaters offer one team choice per expedition: an extraction credit bonus or a forty-second reveal of amber samples in the Survey Bunker.
+Glacier marks the closest shelter in a whiteout, identifies the exposed vault route, and gives relay synchronization its own interaction key.

@@ -273,6 +273,7 @@ local function finish(player,reason,gateName)
  if not run then return end
  clearDowned(player)
  clearSnowSlow(player)
+ attr(player, "SnowSheltered", nil)
  active[player]=nil
  local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
@@ -660,6 +661,10 @@ local function installRelays(map)
   publish()
   end, nil, map)
   p.Enabled = false
+  if map == maps[2] then
+   p.KeyboardKeyCode = Enum.KeyCode.F
+   p.GamepadKeyCode = Enum.KeyCode.ButtonX
+  end
   map.switches[part] = p
  end
 end
@@ -1049,6 +1054,7 @@ local function updateWeather(timestamp)
  end
  if weatherPhase == "Active" and timestamp >= weatherEnds then
   for player in pairs(weatherSlow) do clearSnowSlow(player) end
+  for player in pairs(active) do attr(player, "SnowSheltered", nil) end
   weatherPhase = "Cleared"
   publish()
  end
@@ -1066,6 +1072,8 @@ local function updateWeather(timestamp)
   local root = character and character:FindFirstChild("HumanoidRootPart")
   local humanoid = character and character:FindFirstChildOfClass("Humanoid")
   local sheltered = root and workspace:Raycast(root.Position, Vector3.new(0, 24, 0), cover)
+  local underCover = sheltered ~= nil
+  if player:GetAttribute("NW_SnowSheltered") ~= underCover then attr(player, "SnowSheltered", underCover) end
   if root and humanoid and humanoid.Health > 0 and not sheltered and not downed[player] then
    if not weatherSlow[player] then
     weatherSlow[player] = {humanoid = humanoid, speed = humanoid.WalkSpeed}

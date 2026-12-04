@@ -380,6 +380,27 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
     end
    end
   end
+  if mapName == "Glacier Relay" then
+   local terrain = map:FindFirstChild("Terrain")
+   local character = player.Character
+   local position = character and character:GetPivot().Position
+   local weather = state:GetAttribute("Weather")
+   if terrain and position and (weather == "Warning" or weather == "Active")
+    and not player:GetAttribute("NW_SnowSheltered") then
+    local closest, distance
+    for _, part in ipairs(terrain:GetChildren()) do
+     if part.Name == "Insulated ceiling" then
+      local gap = (part.Position - position).Magnitude
+      if not distance or gap < distance then closest, distance = part, gap end
+     end
+    end
+    if closest then wanted[closest] = {"WHITEOUT SHELTER", cyan, -2} end
+   end
+   local vaultSign = terrain and terrain:FindFirstChild("Vault sign")
+   if vaultSign and state:GetAttribute("VaultOpen") and (state:GetAttribute("RelicsRemaining") or 0) > 0 then
+    wanted[vaultSign] = {"CRYOGENIC VAULT / EXPOSED ROUTE", violet, 2}
+   end
+  end
   if gatesOpen and gateFolder then
    local contractGate = state:GetAttribute("ContractGate")
    for _, gate in ipairs(gateFolder:GetChildren()) do
@@ -721,7 +742,8 @@ local function draw()
   if weatherName == "Warning" then
    signal.Text = string.format("%s IN %ds", snowMap and "WHITEOUT" or "GRID OUTAGE", timeLeft)
   elseif snowMap then
-   signal.Text = string.format("WHITEOUT  %ds  /  SHELTER RESTORES SPEED", timeLeft)
+   signal.Text = attr("SnowSheltered") and string.format("IN SHELTER  /  WHITEOUT ENDS IN %ds", timeLeft)
+    or string.format("WHITEOUT %ds  /  TAKE COVER OR CROSS SLOWER", timeLeft)
   else
    signal.Text = string.format("GRID OUTAGE  %ds  /  FOLLOW THE ROUTE LIGHTS", timeLeft)
   end
