@@ -1,6 +1,9 @@
 local Players = game:GetService("Players")
 local Storage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local GuiService = game:GetService("GuiService")
+local Actions = game:GetService("ContextActionService")
+local Input = game:GetService("UserInputService")
 local HttpService = game:GetService("HttpService")
 local Wisps = require(Storage:WaitForChild("NullwakeWisps"))
 local player = Players.LocalPlayer
@@ -189,13 +192,27 @@ dailyButton.Activated:Connect(function()
  dailyPanel.Visible = not dailyPanel.Visible
  if dailyPanel.Visible then drawDaily() end
 end)
-indexButton.Activated:Connect(function()
+local function toggleIndex()
+ if not indexButton.Visible then return end
  grid.Visible = false
  dailyPanel.Visible = false
  indexPanel.Visible = not indexPanel.Visible
  if indexPanel.Visible then speciesList.CanvasPosition = Vector2.zero end
-end)
-closeIndex.Activated:Connect(function() indexPanel.Visible = false end)
+ if Input.GamepadEnabled then GuiService.SelectedObject = indexPanel.Visible and closeIndex or indexButton end
+end
+indexButton.Activated:Connect(toggleIndex)
+closeIndex.Activated:Connect(toggleIndex)
+Actions:BindAction("NullwakeIndex", function(_, state)
+ if state == Enum.UserInputState.Begin and indexButton.Visible then
+  toggleIndex()
+  return Enum.ContextActionResult.Sink
+ end
+ return Enum.ContextActionResult.Pass
+end, false, Enum.KeyCode.ButtonL1)
+open.NextSelectionDown = dailyButton
+dailyButton.NextSelectionUp = open
+dailyButton.NextSelectionDown = indexButton
+indexButton.NextSelectionUp = dailyButton
 player:GetAttributeChangedSignal("NW_WispCollection"):Connect(drawIndex)
 drawIndex()
 

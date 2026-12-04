@@ -30,10 +30,14 @@ local function update()
  if canPlay then
   Actions:BindAction("NullwakeFire", fire, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
   Actions:SetTitle("NullwakeFire", "Fire")
-  Actions:SetPosition("NullwakeFire", UDim2.fromScale(.82, .33))
+  Actions:SetPosition("NullwakeFire", UDim2.fromScale(.72, .32))
   Actions:BindAction("NullwakeDash", dash, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonB)
   Actions:SetTitle("NullwakeDash", "Dash")
-  Actions:SetPosition("NullwakeDash", UDim2.fromScale(.62, .53))
+  Actions:SetPosition("NullwakeDash", UDim2.fromScale(.44, .54))
+  for _, name in ipairs({"NullwakeFire", "NullwakeDash"}) do
+   local button = Actions:GetButton(name)
+   if button then button.Size = UDim2.fromOffset(50, 50) end
+  end
  else
   Actions:UnbindAction("NullwakeFire")
   Actions:UnbindAction("NullwakeDash")

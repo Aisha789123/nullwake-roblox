@@ -134,3 +134,4 @@ Wisp showcase Solo: staged ownership attributes produced an overhead rarity tag,
 Blaster skins Solo: unearned Wisp Prism refused, Ember purchase debited 10 only once, and the gun and shot showed the Ember palette during an expedition.
 Solo: Elite spawned with a crown and 180 health; three 40-health Swarmers arrived at the first natural reinforcement. Two staged live Swarmers died in two shots each and displayed x2. The warning still locks aim at the starting position.
 Solo: at the natural two-minute Overload, Greed was 1.33, the alarm event fired and eight drones were active. Extracting with eight cargo paid the displayed bonus. Overload, Greed and the combat folder reset afterward.
+Solo emulation: Galaxy A06 (705 × 338) and iPad 6th Gen (1023 × 768) showed 50 × 50 Fire and Dash controls inside the viewport, with no overlap between them and the HUD. Xbox One emulation confirmed L1 Index binding and the Wisps–Daily–Index focus links. Restored default simulator.
