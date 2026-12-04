@@ -45,6 +45,41 @@ player:GetAttributeChangedSignal("NW_DownedUntil"):Connect(update)
 update()
 
 local Debris = game:GetService("Debris")
+local overlay = Instance.new("ScreenGui")
+overlay.Name = "NullwakeBlaster"
+overlay.ResetOnSpawn = false
+overlay.Parent = player:WaitForChild("PlayerGui")
+local marker = Instance.new("TextLabel")
+marker.Name = "HitMarker"
+marker.Size = UDim2.fromOffset(48, 48)
+marker.AnchorPoint = Vector2.new(.5, .5)
+marker.Position = UDim2.fromScale(.5, .5)
+marker.BackgroundTransparency = 1
+marker.Text = "✚"
+marker.TextColor3 = Color3.fromRGB(255, 232, 161)
+marker.TextSize = 34
+marker.Visible = false
+marker.Parent = overlay
+
+local music = Instance.new("Sound")
+music.Name = "Staging Motif"
+music.SoundId = "rbxassetid://4110925712"
+music.Volume = Config.LobbyMusicVolume
+music.Parent = game:GetService("SoundService")
+player:GetAttributeChangedSignal("NW_Status"):Connect(function()
+ if player:GetAttribute("NW_Status") ~= "Lobby" then music:Stop() end
+end)
+task.spawn(function()
+ while script.Parent do
+  for _, note in ipairs(Config.LobbyMusicNotes) do
+   if player:GetAttribute("NW_Status") == "Lobby" then
+    music.PlaybackSpeed = note
+    music:Play()
+   end
+   task.wait(Config.LobbyMusicTempo)
+  end
+ end
+end)
 local sound = Instance.new("Sound")
 sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
 sound.Volume = .35
@@ -68,5 +103,9 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, or
  if shooter == player then
   sound.PlaybackSpeed = hit and 1.65 or 1
   sound:Play()
+  if hit then
+   marker.Visible = true
+   task.delay(.18, function() marker.Visible = false end)
+  end
  end
 end)

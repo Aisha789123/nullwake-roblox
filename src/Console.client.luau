@@ -797,6 +797,12 @@ local function draw()
    alert.Text = hazardText
   elseif weatherName == "Active" and snowMap then
    alert.Text = attr("SnowSheltered") and "In shelter. Wait or cross." or "Whiteout. Find cover."
+  elseif attr("FirstExpedition") and Config.RoundDuration - remain < Config.FirstTipsDuration then
+   local tipTime = Config.RoundDuration - remain
+   local step = math.floor(tipTime * 3 / Config.FirstTipsDuration)
+   local inputTip = UserInputService.TouchEnabled and "Tap Fire to shoot."
+    or (UserInputService.GamepadEnabled and "Press RT to shoot." or "Click to shoot.")
+   alert.Text = ({inputTip, "Grab loot.", "Extract to keep it."})[step + 1]
   elseif (attr("CarriedWisps") or 0) > 0 then
    alert.Text = "Extract to keep your Wisp."
   elseif vaultOpen then

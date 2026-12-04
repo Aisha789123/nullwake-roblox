@@ -50,12 +50,13 @@ function Drones:update(timestamp, activePlayers, canAttack, harm)
  for part, drone in pairs(self.drones) do
   if drone.target and timestamp >= drone.nextAttack then
    local target = drone.target
-   drone.target = nil
+   local aim = drone.aim
+   drone.target, drone.aim = nil, nil
+   self.lineEffect(part.Position, aim, false)
    drone.nextAttack = timestamp + Config.DroneAttackInterval
    if activePlayers[target] and canAttack(target) then
     local root = visibleTarget(part, target, Config.DroneAttackRange)
-    if root then
-     self.lineEffect(part.Position, root.Position, false)
+    if root and (root.Position - aim).Magnitude <= Config.DroneAimRadius then
      harm(target, Config.DroneAttackDamage)
     end
    end
@@ -69,6 +70,7 @@ function Drones:update(timestamp, activePlayers, canAttack, harm)
    end
    if closest then
     drone.target = closest
+    drone.aim = targetRoot.Position
     drone.nextAttack = timestamp + Config.DroneWarningTime
     self.lineEffect(part.Position, targetRoot.Position, true)
    end
