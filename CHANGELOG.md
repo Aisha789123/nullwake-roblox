@@ -78,3 +78,4 @@ Glacier marks the closest shelter in a whiteout, identifies the exposed vault ro
 The vault opening, relic recovery and extraction each have distinct feedback. Glacier relics use the same recognizable shapes as the collection.
 Selecting a mode immediately after closing results now applies before a rapid queue request.
 Added server-validated Null Blaster shots and an expedition dash.
+Added Scout Drones and a Vault Warden to both maps, with timed reinforcements, laser warnings and recoverable cargo.

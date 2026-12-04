@@ -3,6 +3,8 @@ local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Profiles=require(script.Parent.NullwakeProfile)
 local Party = require(script.Parent.NullwakeParty)
 local Combat = require(script.Parent.NullwakeCombat)
+local Threats = require(script.Parent.NullwakeThreats)
+local Config = require(ReplicatedStorage.NullwakeConfig)
 local Recovery = require(script.Parent.NullwakeRecovery)
 local Drone = require(script.Parent.NullwakeDrone)
 local Artifacts = require(script.Parent.NullwakeArtifacts)
@@ -512,6 +514,92 @@ local function applyHazardDamage(player, humanoid, damage)
  humanoid:TakeDamage(damage)
 end
 
+local threats, threatFolder, nextReinforcement
+local function droneLine(from, to, warning)
+ local distance = (to - from).Magnitude
+ if distance < .05 or not threatFolder then return end
+ local beam = Instance.new("Part")
+ beam.Name = warning and "Drone warning" or "Drone laser"
+ beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
+ beam.Material = Enum.Material.Neon
+ beam.Color = warning and Color3.fromRGB(255, 68, 96) or Color3.fromRGB(255, 217, 180)
+ local width = warning and .11 or .35
+ beam.Size = Vector3.new(width, width, distance)
+ beam.CFrame = CFrame.lookAt((from + to) / 2, to)
+ beam.Parent = threatFolder
+ game:GetService("Debris"):AddItem(beam, warning and Config.DroneWarningTime or .14)
+end
+
+local function droneDrop(_, origin, cargo, minimumRarity)
+ local pickup = Instance.new("Part")
+ pickup.Name = "Drone salvage"
+ pickup.Anchored, pickup.CanCollide, pickup.CanTouch = true, false, false
+ pickup.Material = Enum.Material.Neon
+ pickup.Color = cargo == Config.DroneAmberCargo and rareColor or commonColor
+ pickup.Size = Vector3.new(2, 1.4, 2)
+ pickup.Position = Vector3.new(origin.X, 2, origin.Z)
+ pickup:SetAttribute("CoreRarity", minimumRarity)
+ pickup.Parent = threatFolder
+ local action = prompt(pickup, "Recover cargo", .35, function(player, interaction)
+  interaction.Enabled = false
+  local run = active[player]
+  run.score += cargo
+  attr(player, "Cargo", run.score)
+  feedback:FireClient(player, "Cargo", cargo, pickup.Position)
+  pickup.Parent = nil
+ end, nil, activeMap)
+ action.ObjectText = "+" .. cargo .. " cargo"
+end
+
+local function spawnThreat(index, warden)
+ local center = activeMap.hazardCenter
+ local radius = warden and 12 or 39 + (index % 2) * 11
+ local angle = index * math.pi * .65
+ local home = center + Vector3.new(math.cos(angle) * radius, warden and 8 or 6, math.sin(angle) * radius)
+ local part = Instance.new("Part")
+ part.Name = warden and "Vault Warden" or "Scout Drone"
+ part.Shape = warden and Enum.PartType.Block or Enum.PartType.Ball
+ part.Size = warden and Vector3.new(5, 3, 5) or Vector3.new(3, 2, 3)
+ part.Anchored, part.CanCollide, part.CanTouch = true, false, false
+ part.Material = Enum.Material.Neon
+ part.Color = warden and Color3.fromRGB(255, 114, 81) or Color3.fromRGB(255, 72, 136)
+ part.Position = home
+ part:SetAttribute("PatrolHome", home)
+ part:SetAttribute("PatrolPhase", angle)
+ part.Parent = threatFolder
+ threats:add(part, warden)
+end
+
+local function startThreats(timestamp)
+ threatFolder = Instance.new("Folder")
+ threatFolder.Name = "Expedition Drones"
+ threatFolder.Parent = world
+ threats = Threats.new(random, droneLine, droneDrop)
+ for index = 1, Config.DroneInitialCount do spawnThreat(index, index == Config.DroneInitialCount) end
+ nextReinforcement = timestamp + Config.DroneReinforcementInterval
+end
+
+local function updateThreats(timestamp)
+ if not threats then return end
+ if timestamp >= nextReinforcement then
+  if threats.count < Config.DroneCap then spawnThreat(threats.count + 1, false) end
+  nextReinforcement += Config.DroneReinforcementInterval
+ end
+ for part, droneEntry in pairs(threats.drones) do
+  if not droneEntry.target then
+   local angle = timestamp * .9 + part:GetAttribute("PatrolPhase")
+   part.Position = part:GetAttribute("PatrolHome") + Vector3.new(math.cos(angle) * 4, math.sin(angle * 2), math.sin(angle) * 4)
+  end
+ end
+ threats:update(timestamp, active, function(player)
+  local character = player.Character
+  local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+  return humanoid and humanoid.Health > 0 and not downed[player]
+ end, function(player, damage)
+  applyHazardDamage(player, player.Character:FindFirstChildOfClass("Humanoid"), damage)
+ end)
+end
+
 local function updateDrone(timestamp)
  if not drone then return end
  local candidates = {}
@@ -849,7 +937,9 @@ remote.OnServerEvent:Connect(function(player,action,target)
   if action == "Dash" then
    Combat.dash(player, run, now())
   else
-   local origin, impact, hit = Combat.fire(player, run, target, now())
+   local origin, impact, hit = Combat.fire(player, run, target, now(), function(shooter, part, damage)
+    return threats and threats:hit(shooter, part, damage)
+   end)
    if origin then feedback:FireAllClients("Blaster", origin, impact, player, hit) end
   end
   return
@@ -929,6 +1019,7 @@ local function begin(teams)
  stock, switches, doors = activeMap.stock, activeMap.switches, activeMap.doors
  phase="Expedition"
  local startedAt = now()
+ startThreats(startedAt)
  local meridian = activeMap == maps[1]
  deadline = startedAt + (meridian and 180 or 360)
  vaultOpen = false
@@ -1104,6 +1195,8 @@ local function updateWeather(timestamp)
 end
 
 local function endRound()
+ if threatFolder then threatFolder.Parent = nil end
+ threatFolder, threats = nil, nil
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)
  if drone then drone:destroy() drone = nil end
@@ -1174,6 +1267,7 @@ while task.wait(.25) do
    endRound()
   else
    updateWeather(t)
+   updateThreats(t)
    if activeMap == maps[1] and not vaultOpen
     and ((relayCount == #relays and t >= vaultReadyAt) or t >= vaultFailsafeAt) then
     openVault()

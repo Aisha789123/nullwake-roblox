@@ -1,0 +1,80 @@
+local Config = require(game.ReplicatedStorage.NullwakeConfig)
+local Drones = {}
+Drones.__index = Drones
+
+function Drones.new(random, lineEffect, awardDrop)
+ return setmetatable({random = random, lineEffect = lineEffect, awardDrop = awardDrop, drones = {}, count = 0}, Drones)
+end
+
+function Drones:add(part, warden)
+ if self.count >= Config.DroneCap or self.drones[part] then return false end
+ local health = warden and Config.WardenHealth or Config.ScoutHealth
+ self.drones[part] = {health = health, warden = warden, nextAttack = 0}
+ self.count += 1
+ part:SetAttribute("Health", health)
+ return true
+end
+
+function Drones:hit(player, part, damage)
+ local drone = self.drones[part]
+ if not drone or not part.Parent then return false end
+ drone.health = math.max(0, drone.health - damage)
+ part:SetAttribute("Health", drone.health)
+ if drone.health == 0 then
+  local origin = part.Position
+  self.drones[part] = nil
+  self.count -= 1
+  part.Parent = nil
+  local amber = self.random:NextNumber() < Config.DroneAmberChance
+  local core = self.random:NextNumber() < (drone.warden and Config.WardenCoreChance or Config.DroneCoreChance)
+  self.awardDrop(player, origin, amber and Config.DroneAmberCargo or Config.DroneCargo, core and (drone.warden and 4 or 1))
+ end
+ return true
+end
+
+local function visibleTarget(part, player, limit)
+ local character = player.Character
+ local root = character and character:FindFirstChild("HumanoidRootPart")
+ if not root then return end
+ local offset = root.Position - part.Position
+ local distance = offset.Magnitude
+ if distance > limit then return end
+ local filter = RaycastParams.new()
+ filter.FilterType = Enum.RaycastFilterType.Exclude
+ filter.FilterDescendantsInstances = {part}
+ local hit = workspace:Raycast(part.Position, offset, filter)
+ if not hit or hit.Instance:IsDescendantOf(character) then return root, distance end
+end
+
+function Drones:update(timestamp, activePlayers, canAttack, harm)
+ for part, drone in pairs(self.drones) do
+  if drone.target and timestamp >= drone.nextAttack then
+   local target = drone.target
+   drone.target = nil
+   drone.nextAttack = timestamp + Config.DroneAttackInterval
+   if activePlayers[target] and canAttack(target) then
+    local root = visibleTarget(part, target, Config.DroneAttackRange)
+    if root then
+     self.lineEffect(part.Position, root.Position, false)
+     harm(target, Config.DroneAttackDamage)
+    end
+   end
+  elseif not drone.target and timestamp >= drone.nextAttack then
+   local closest, targetRoot, range = nil, nil, Config.DroneAttackRange
+   for player in pairs(activePlayers) do
+    if canAttack(player) then
+     local root, distance = visibleTarget(part, player, range)
+     if root then closest, targetRoot, range = player, root, distance end
+    end
+   end
+   if closest then
+    drone.target = closest
+    drone.nextAttack = timestamp + Config.DroneWarningTime
+    self.lineEffect(part.Position, targetRoot.Position, true)
+   end
+  end
+ end
+end
+
+-- The expedition owns spawn positions and disposes its session-only parts.
+return Drones
