@@ -57,7 +57,35 @@ local function button(parent,value,y,callback,x,width)
  b.Activated:Connect(callback)
  return b
 end
-local panel = frame(gui, UDim2.new(1, -24, 1, -42), UDim2.fromOffset(12, 16), "ScrollingFrame")
+local playBar = frame(gui, UDim2.new(1, -24, 0, 100), UDim2.fromOffset(12, 12))
+playBar.Name = "ExpeditionQueue"
+Instance.new("UISizeConstraint", playBar).MaxSize = Vector2.new(360, 100)
+local queueStatus = label(playBar, "", 51, 42, 13, white, false)
+queueStatus.Name = "Status"
+local pendingRequest, queueError
+local requestSequence = 0
+local pendingUntil = 0
+local function requestQueue(action)
+ if pendingRequest then return end
+ requestSequence += 1
+ pendingRequest = requestSequence
+ pendingUntil = os.clock() + 4
+ queueError = nil
+ queueStatus.Text = action == "Queue" and "Joining queue…" or "Leaving queue…"
+ remote:FireServer(action, requestSequence)
+end
+remote.OnClientEvent:Connect(function(kind, sequence, reason)
+ if kind ~= "QueueReply" or sequence ~= pendingRequest then return end
+ pendingRequest = nil
+ queueError = reason
+end)
+
+local play = button(playBar, "Play Solo", 9, function() requestQueue("Queue") end)
+play.Name = "Play"
+local cancelQueue = button(playBar, "Cancel", 9, function() requestQueue("LeaveQueue") end, .67, .33)
+cancelQueue.Name = "Cancel"
+
+local panel = frame(gui, UDim2.new(1, -24, 1, -136), UDim2.fromOffset(12, 122), "ScrollingFrame")
 panel.Name = "LobbyConsole"
 panel.CanvasSize = UDim2.fromOffset(0, 341)
 panel.ScrollingDirection = Enum.ScrollingDirection.Y
@@ -81,6 +109,7 @@ local modeButton = button(panel, "Mode: Solo", 277, function()
   inviteTargetIndex += 1
  else
   local current = player:GetAttribute("NW_Mode") or "Solo"
+  queueError = nil
   remote:FireServer("SelectMode", modeCycle[current])
  end
 end, .5, .5)
@@ -161,7 +190,6 @@ local function getRankingText()
  return rankingText
 end
 
-local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
 local profile=button(panel,"Profile",232,function() page=(page=="Profile" or page=="Rankings") and "Briefing" or "Profile" end,0,.25)
 local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.25,.25)
 local exhibitIndex = 1
@@ -426,7 +454,7 @@ local cargoResult = label(result, "", 77, 34, 16, white, true)
 local artifactResult = label(result, "", 111, 44, 13, muted, false)
 local earnings = label(result, "", 158, 33, 17, cyan, true)
 local contribution = label(result, "", 194, 31, 12, muted, false)
-local replay = button(result, "Queue again", 233, function() remote:FireServer("Queue") end, 0, .5)
+local replay = button(result, "Queue again", 233, function() requestQueue("Queue") end, 0, .5)
 local dismiss = button(result, "Return to lobby", 233, function() remote:FireServer("Dismiss") end, .5, .5)
 local resultArtifacts = {
  {"phaseLens", "Phase Lens"}, {"signalArchive", "Signal Archive"}, {"fluxCompass", "Flux Compass"},
@@ -470,7 +498,7 @@ local function draw()
  end
  local mapName = string.upper(state:GetAttribute("MapName") or "Meridian Array")
  local relayTarget = state:GetAttribute("RelayTarget") or 3
- local showCountdown = status == "Queued" and phase == "Countdown" and phaseMode == queuedMode
+ local showCountdown = status == "Queued" and phase == "Countdown" and attr("QueueCountdown") == true
  local outcome = attr("Result")
  local showResult = outcome ~= nil and status == "Lobby"
  local canReplay = showResult and outcome ~= "Training complete" and (not partyLeader or partyLeader == player.UserId)
@@ -487,7 +515,10 @@ local function draw()
  hud.Size = UDim2.new(1, -24, 0, training and 129 or 153)
  exitTraining.Visible=training
  resultShade.Visible = showResult
+ playBar.Visible = panel.Visible
  replay.Visible = canReplay
+ replay.Active = not pendingRequest
+ replay.Text = pendingRequest and "Joining…" or "Queue again"
  dismiss.Position = canReplay and UDim2.new(.5, 14, 0, 233) or UDim2.fromOffset(14, 233)
  dismiss.Size = canReplay and UDim2.new(.5, -19, 0, 38) or UDim2.new(1, -28, 0, 38)
  if showResult and outcome ~= previousResult then
@@ -535,7 +566,7 @@ local function draw()
    if signalBonus > 0 then table.insert(notes, "+" .. signalBonus .. " repeater") end
    if #notes == 0 then table.insert(notes, success and "Cargo deposited in staging." or "Unbanked cargo was lost.") end
   end
-  contribution.Text = table.concat(notes, "  ·  ")
+  contribution.Text = queueError or (pendingRequest and "Joining queue…") or table.concat(notes, "  ·  ")
  end
  timer.Text=clock.."  /  "..(gates and "GATES OPEN" or "GATES OPEN IN "..math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow())).."s")
  local teamId = attr("TeamId")
@@ -637,7 +668,39 @@ local function draw()
  else
   signal.Text = string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
  end
- local canQueue = status == "Queued" or (status == "Lobby" and (not partyLeader or partyLeader == player.UserId))
+ if pendingRequest and os.clock() >= pendingUntil then
+  pendingRequest = nil
+  queueError = "No response from the server. Try again."
+ end
+ local queued = status == "Queued"
+ local canQueue = status == "Lobby" and (not partyLeader or partyLeader == player.UserId) and not pendingRequest
+ play.Size = UDim2.new(queued and .66 or 1, queued and -19 or -28, 0, 38)
+ cancelQueue.Visible = queued
+ cancelQueue.Active = not pendingRequest
+ if not pendingRequest then
+  local groupMode = queuedMode or mode
+  local needed = groupMode == "Duo" and 2 or (groupMode == "Squad" and 4 or 1)
+  local count = state:GetAttribute("Queued" .. groupMode) or 0
+  if queueError and not queued then
+   queueStatus.Text = queueError
+  elseif showCountdown then
+   queueStatus.Text = "In queue · starting in " .. clock
+  elseif queued and phase == "Expedition" then
+   local wait = count < needed and string.format(" · %d/%d players", count, needed) or ""
+   queueStatus.Text = "In queue · waiting for the current round to end" .. wait
+  elseif queued and phase == "Countdown" and phaseMode ~= groupMode and count >= needed then
+   queueStatus.Text = "In queue · waiting for the next expedition"
+  elseif queued then
+   queueStatus.Text = count < needed and string.format("In queue · waiting for players (%d/%d)", count, needed)
+    or "In queue · waiting for a compatible team"
+  elseif partyLeader and partyLeader ~= player.UserId then
+   queueStatus.Text = "Your party leader starts matchmaking."
+  elseif status == "Loading" or profileUnavailable then
+   queueStatus.Text = profileUnavailable and "Retry your profile first." or "Loading your profile…"
+  else
+   queueStatus.Text = "Ready to deploy."
+  end
+ end
  partyButton.Visible = not training and not profileUnavailable
  partyButton.Text = invitation and "Party invitation" or (partyOpen and "Close party" or "Party")
  modeButton.Visible = partyButton.Visible and (not partyOpen or (availableOperators > 1 and not invitation))
@@ -651,13 +714,11 @@ local function draw()
  rankingsButton.Visible = not training and not profileUnavailable and (page == "Profile" or page == "Rankings")
  rankingsButton.Text = page == "Rankings" and "Back to profile" or "View server rankings"
  retryProfile.Visible = profileUnavailable
- play.Visible = not partyOpen and not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker" and page ~= "Inventory"
  profile.Visible = not training and not profileUnavailable
  shop.Visible = not training and not profileUnavailable
  play.Active=canQueue
  play.TextColor3=canQueue and cyan or muted
- play.Text = status == "Queued" and ("Leave " .. (queuedMode or mode) .. " queue" .. (showCountdown and ("  /  " .. clock) or ""))
-  or (canQueue and ("Deploy  /  " .. mode) or (partyLeader and "Party leader queues" or "Connecting"))
+ play.Text = pendingRequest and "Working…" or (queued and "Queued" or (mode == "Solo" and "Play Solo" or "Queue " .. mode))
  inventoryButton.Visible = not training and not profileUnavailable
  local selectedExhibit = exhibitItems[exhibitIndex]
  nextExhibit.Visible = page == "Inventory" and status == "Lobby"

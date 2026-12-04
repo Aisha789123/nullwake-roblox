@@ -91,3 +91,9 @@ Two real Studio clients formed a party and deployed to the three-minute Meridian
 
 ### Saved-build follow-up
 Opened the saved be6b6b6 build in Solo. A new profile could not display an unowned Flux Compass. At production timing, navigated to all three relays at standard speed and held each prompt. The third relay synchronized at 60.9 seconds. The vault opened at 72.2 seconds, ahead of the independent 96-second failsafe tested in Duo.
+
+### 2026-12-04 — Expedition queue
+- Reproduced in the previous local Studio build. The Locker hid the queue control. One player could join Duo with the Locker closed but saw no countdown, and a repeat press removed that player from the queue.
+- Studio Solo: selected Solo, started from the pinned control, saw the countdown, extracted through Meridian Array North Gate at normal timing, and rejoined from Queue again. Duplicate join requests preserved the queue entry.
+- Saved build smoke test: opened Cosmetic Locker and confirmed that the queue bar remained visible. A single Duo client and two additional join requests still counted as 1/2. Cancel returned to Queue Duo. A runtime-only 300 × 110 scroll-panel check kept the primary action above the panel. See screenshots/queue-locker.jpg.
+- Pending: two independent Duo clients, Duo party and waiting behind an active round. The Studio test server opened with zero clients. Adding clients did not open a client window, and capturing the main Studio control to change the count returned “encode capture bitmap failed: window crop is outside captured monitor”.

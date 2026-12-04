@@ -197,6 +197,15 @@ local function publish()
  local counts = {Solo = 0, Duo = 0, Squad = 0}
  for _, entry in pairs(queue) do counts[entry.mode] += #entry.members end
  for mode, count in pairs(counts) do state:SetAttribute("Queued" .. mode, count) end
+ local ready = {}
+ if phase == "Countdown" and matchMode then
+  for _, team in ipairs(Party.formTeams(queue, matchMode)) do
+   for _, member in ipairs(team.members) do ready[member] = true end
+  end
+ end
+ for member in pairs(queuedByPlayer) do
+  attr(member, "QueueCountdown", ready[member] == true)
+ end
 end
 local function sendProfile(player)
  local data=Profiles.get(player)
@@ -356,6 +365,7 @@ function removeQueueEntry(entry)
   if member.Parent then
    attr(member, "Status", "Lobby")
    attr(member, "QueuedMode", nil)
+   attr(member, "QueueCountdown", nil)
   end
  end
 end
@@ -704,31 +714,22 @@ local function setNotice(player, notice)
  attr(player, "PartyNotice", notice)
 end
 
-local function toggleQueue(player)
- local entry = queuedByPlayer[player]
- if entry then
-  removeQueueEntry(entry)
-  publish()
-  return
- end
-
+local function joinQueue(player)
+ if queuedByPlayer[player] then return end
  local status = player:GetAttribute("NW_Status")
- if status ~= "Lobby" or not Profiles.get(player) then return end
- if Party.leader(player) ~= player then
-  setNotice(player, "The party leader chooses when to queue.")
-  return
- end
+ if not Profiles.get(player) then return "Your profile is not ready. Try again from the lobby." end
+ if status ~= "Lobby" then return "Return to the lobby before joining the queue." end
+ if Party.leader(player) ~= player then return "Only the party leader can queue the group." end
+ local entry
  local mode = player:GetAttribute("NW_Mode") or "Solo"
  local members = Party.members(player)
  if #members > Party.modes[mode] then
-  setNotice(player, "Select a mode that fits your party.")
-  return
+  return "Select a mode that fits your party."
  end
  for _, member in ipairs(members) do
   local humanoid = member.Character and member.Character:FindFirstChildOfClass("Humanoid")
   if member:GetAttribute("NW_Status") ~= "Lobby" or not Profiles.get(member) or not humanoid or humanoid.Health <= 0 then
-   setNotice(player, "Every party member must be ready in the lobby.")
-   return
+   return #members == 1 and "Wait for your character to respawn." or "Every party member must be ready in the lobby."
   end
  end
 
@@ -742,6 +743,13 @@ local function toggleQueue(player)
   attr(member, "Result", nil)
   setNotice(member, nil)
  end
+ publish()
+end
+
+local function leaveQueue(player)
+ local entry = queuedByPlayer[player]
+ if not entry then return end
+ removeQueueEntry(entry)
  publish()
 end
 
@@ -765,7 +773,13 @@ launch.ObjectText="Expedition portal"
 launch.RequiresLineOfSight=false
 launch.Parent=stagingAnchor
 launch.Triggered:Connect(function(player)
- if launch.Enabled and nearby(player,stagingAnchor.WorldPosition) then toggleQueue(player) end
+ if not launch.Enabled or not nearby(player, stagingAnchor.WorldPosition) then return end
+ if queuedByPlayer[player] then
+  leaveQueue(player)
+ else
+  local reason = joinQueue(player)
+  if reason then setNotice(player, reason) end
+ end
 end)
 local function returnFromTraining(player, completed)
  attr(player, "Status", "Lobby")
@@ -798,6 +812,12 @@ trainingPrompt(training["Practice extraction"], "Extract", 2.5, function(player)
 end)
 
 remote.OnServerEvent:Connect(function(player,action,target)
+ if action == "Queue" or action == "LeaveQueue" then
+  local reason
+  if action == "Queue" then reason = joinQueue(player) else leaveQueue(player) end
+  if type(target) == "number" then remote:FireClient(player, "QueueReply", target, reason) end
+  return
+ end
  local t=now()
  if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
  lastAction[player]=t
@@ -807,9 +827,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
  end
  local profile=Profiles.get(player)
  if not profile then return end
- if action=="Queue" then
-  toggleQueue(player)
- elseif action == "SelectMode" and Party.modes[target] and player:GetAttribute("NW_Status") == "Lobby" then
+ if action == "SelectMode" and Party.modes[target] and player:GetAttribute("NW_Status") == "Lobby" then
   attr(player, "Mode", target)
   setNotice(player, nil)
  elseif action == "Invite" and type(target) == "number" and target == target and math.abs(target) < 2^53 and target % 1 == 0 then

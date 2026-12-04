@@ -65,3 +65,7 @@ Added 50 XP for the first successful extraction each UTC day, a free field scann
 
 ## Meridian vault race
 Meridian deploys faster and runs for three minutes. Nearby salvage supports early extraction, while the timed vault offers the Flux Compass plus two alternate relics. The crew gallery displays a successfully banked favorite to other players on the same server.
+
+### 2026-12-04 — Expedition queue
+- Keep the main deployment button and queue status above the lobby pages, including the Locker.
+- Show the actual team wait, active-round wait, countdown and rejected requests. Separate joining and cancelling so repeated joins cannot cancel a queue entry.
