@@ -106,3 +106,6 @@ Normal-speed Studio Solo recovered the landing crystal, saw both +25 repeater ma
 
 ### Vault and result card polish
 In normal Solo, walked to Meridian's vault, confirmed all three name/value markers at opening and recovered the Flux Compass. The updated Compass model had its needle point. North Gate extraction showed 90 cargo, Secured: Flux Compass and 90 credits. Queue again stayed in view when the live card was reduced to 300 by 175. Reused the button's queue request from the visible result without simulated UI input. An initial assertion sampled before the next expedition; the retry confirmed a clean Glacier spawn and unchanged 15-credit signal bonus. Collected 8 cargo and extracted through Glacier North Gate at normal timing.
+
+### Glacier first salvage
+Replayed from a fresh Meridian extraction into Glacier. The shared first-salvage marker still worked on Meridian. Glacier began with empty cargo and marked the first crystal off to the left. Walked to it and recovered 18 amber cargo. The starter marker cleared and North Gate banked all 18 at normal round timing. Verified the opening instruction and standby gate in a Studio MCP capture.

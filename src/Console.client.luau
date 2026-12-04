@@ -381,11 +381,13 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  local character = player.Character
  local root = character and character:FindFirstChild("HumanoidRootPart")
  local starter
- if active and root and mapName == "Meridian Array" and (player:GetAttribute("NW_Cargo") or 0) == 0 then
-  local salvage = world:FindFirstChild("Salvage")
-  local nearest = 35
+ if active and root and map and (player:GetAttribute("NW_Cargo") or 0) == 0 then
+  local salvage = map:FindFirstChild("Salvage")
+  local meridian = map == world
+  local nearest = meridian and 35 or 42
   for _, item in ipairs(salvage and salvage:GetChildren() or {}) do
-   if item:IsA("BasePart") and item:GetAttribute("DropCache") and item.Transparency < 1 then
+   local starterCrystal = (meridian and item:GetAttribute("DropCache")) or (not meridian and item.Name == "Crystal")
+   if starterCrystal and item:IsA("BasePart") and item.Transparency < 1 then
     local distance = (item.Position - root.Position).Magnitude
     if distance < nearest then
      starter, nearest = item, distance
@@ -640,7 +642,6 @@ local function draw()
   end
  end
  local hazardText = state:GetAttribute("Hazard") or ""
- local firstTip = attr("FirstExpedition") and remain > 340
  local meridian = mapName == "MERIDIAN ARRAY"
  local vaultOpen = state:GetAttribute("VaultOpen")
  if meridian then
@@ -659,8 +660,10 @@ local function draw()
   else
    objective = "Hold Extract at an open gate, or follow gold to the vault."
   end
- elseif firstTip then
-  objective = "First expedition: follow the orange markers and hold Synchronize at a relay."
+ elseif (attr("Cargo") or 0) == 0 then
+  objective = "Hold Recover at a crystal, or follow SYNC RELAY to the vault."
+ elseif not gates then
+  objective = "Open gates secure cargo. While you wait, you can synchronize relays."
  end
  local routeHint = updateWaypoints(active and not downedUntil, gates, preferExtraction)
  if downedUntil then
