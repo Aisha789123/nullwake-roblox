@@ -593,6 +593,16 @@ end
 
 local function droneDrop(shooter, origin, cargo, minimumRarity)
  if shooter then
+  local run = active[shooter]
+  local timestamp = now()
+  if run then
+   run.combo = timestamp < (run.comboUntil or 0) and math.min((run.combo or 1) + 1, Config.ComboLimit) or 1
+   run.comboUntil = timestamp + Config.ComboWindow
+   if run.combo > 1 then
+    cargo += (run.combo - 1) * Config.ComboCargo
+    feedback:FireClient(shooter, "DroneCombo", run.combo)
+   end
+  end
   Profiles.change(shooter, {kind = "wispBank", day = utcDay(), wisps = {}, progress = {drones = 1}})
   sendProfile(shooter)
  end
@@ -622,23 +632,42 @@ local function droneDrop(shooter, origin, cargo, minimumRarity)
  action.ObjectText = minimumRarity and "Extract to keep it" or ("+" .. cargo .. " cargo")
 end
 
-local function spawnThreat(index, warden)
+local function spawnThreat(index, role, offset)
+ local warden = role == "Warden"
+ local elite, swarmer = role == "Elite", role == "Swarmer"
  local center = activeMap.hazardCenter
  local radius = warden and 12 or 39 + (index % 2) * 11
  local angle = (index % 5) * math.pi * .24
  local home = center + Vector3.new(math.cos(angle) * radius, warden and 8 or 6, math.sin(angle) * radius)
  local part = Instance.new("Part")
- part.Name = warden and "Vault Warden" or "Scout Drone"
+ part.Name = warden and "Vault Warden" or (role .. " Drone")
  part.Shape = warden and Enum.PartType.Block or Enum.PartType.Ball
- part.Size = warden and Vector3.new(5, 3, 5) or Vector3.new(3, 2, 3)
+ part.Size = warden and Vector3.new(5, 3, 5) or (swarmer and Vector3.new(1.7, 1.3, 1.7) or Vector3.new(3, 2, 3))
  part.Anchored, part.CanCollide, part.CanTouch = true, false, false
  part.Material = Enum.Material.Neon
  part.Color = warden and Color3.fromRGB(255, 114, 81) or Color3.fromRGB(255, 72, 136)
+ if offset then home += offset end
+ if elite then
+  part.Color = Color3.fromRGB(255, 215, 91)
+  local crown = Instance.new("BillboardGui")
+  crown.Name = "EliteCrown"
+  crown.Size = UDim2.fromOffset(62, 33)
+  crown.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
+  crown.AlwaysOnTop = true
+  crown.Parent = part
+  local icon = Instance.new("TextLabel")
+  icon.Size = UDim2.fromScale(1, 1)
+  icon.BackgroundTransparency = 1
+  icon.Text = "♛"
+  icon.TextColor3 = part.Color
+  icon.TextScaled = true
+  icon.Parent = crown
+ end
  part.Position = home
  part:SetAttribute("PatrolHome", home)
  part:SetAttribute("PatrolPhase", angle)
  part.Parent = threatFolder
- threats:add(part, warden)
+ threats:add(part, role)
 end
 
 local function startThreats(timestamp)
@@ -646,19 +675,28 @@ local function startThreats(timestamp)
  threatFolder.Name = "Expedition Drones"
  threatFolder.Parent = world
  threats = Threats.new(random, droneLine, droneDrop)
- for index = 1, Config.DroneInitialCount do spawnThreat(index, index == Config.DroneInitialCount) end
+ for index = 1, Config.DroneInitialCount do spawnThreat(index, index == Config.DroneInitialCount and "Warden" or "Scout") end
+ spawnThreat(Config.DroneInitialCount + 1, "Elite")
  nextReinforcement = timestamp + Config.DroneReinforcementInterval
 end
 
 local function updateThreats(timestamp)
  if not threats then return end
  if timestamp >= nextReinforcement then
-  if threats.count < Config.DroneCap then spawnThreat(threats.count + 1, false) end
+  local available = Config.DroneCap - threats.count
+  if available >= Config.SwarmerGroup then
+   local groupIndex = threats.count + 1
+   for slot = 1, Config.SwarmerGroup do
+    spawnThreat(groupIndex, "Swarmer", Vector3.new((slot - 2) * 4, 0, (slot - 2) * 3))
+   end
+  elseif available > 0 then
+   spawnThreat(threats.count + 1, "Scout")
+  end
   nextReinforcement += Config.DroneReinforcementInterval
  end
  for part, droneEntry in pairs(threats.drones) do
   if not droneEntry.target then
-   local angle = timestamp * .9 + part:GetAttribute("PatrolPhase")
+   local angle = timestamp * (droneEntry.role == "Swarmer" and 2.8 or .9) + part:GetAttribute("PatrolPhase")
    part.Position = part:GetAttribute("PatrolHome") + Vector3.new(math.cos(angle) * 4, math.sin(angle * 2), math.sin(angle) * 4)
   end
  end

@@ -322,6 +322,8 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  if kind == "Cargo" or kind == "Relic" then
   showCargo(value, position)
   if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
+ elseif kind == "DroneCombo" then
+  announce("x" .. value .. "  DRONE COMBO", cyan)
  elseif kind == "VaultOpened" then
   announce("VAULT OPEN  /  RELICS AVAILABLE", violet)
  elseif kind == "Pulse" then

@@ -6,10 +6,11 @@ function Drones.new(random, lineEffect, awardDrop)
  return setmetatable({random = random, lineEffect = lineEffect, awardDrop = awardDrop, drones = {}, count = 0}, Drones)
 end
 
-function Drones:add(part, warden)
+function Drones:add(part, role)
  if self.count >= Config.DroneCap or self.drones[part] then return false end
- local health = warden and Config.WardenHealth or Config.ScoutHealth
- self.drones[part] = {health = health, warden = warden, nextAttack = 0}
+ local health = role == "Warden" and Config.WardenHealth or role == "Elite" and Config.EliteHealth
+  or role == "Swarmer" and Config.SwarmerHealth or Config.ScoutHealth
+ self.drones[part] = {health = health, role = role, nextAttack = 0}
  self.count += 1
  part:SetAttribute("Health", health)
  return true
@@ -26,8 +27,10 @@ function Drones:hit(player, part, damage)
   self.count -= 1
   part.Parent = nil
   local amber = self.random:NextNumber() < Config.DroneAmberChance
-  local core = self.random:NextNumber() < (drone.warden and Config.WardenCoreChance or Config.DroneCoreChance)
-  self.awardDrop(player, origin, amber and Config.DroneAmberCargo or Config.DroneCargo, core and (drone.warden and 4 or 1))
+  local chance = drone.role == "Warden" and Config.WardenCoreChance or Config.DroneCoreChance
+  local minimumRarity = drone.role == "Elite" and 3
+   or (self.random:NextNumber() < chance and (drone.role == "Warden" and 4 or 1))
+  self.awardDrop(player, origin, amber and Config.DroneAmberCargo or Config.DroneCargo, minimumRarity)
  end
  return true
 end
