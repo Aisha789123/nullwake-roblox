@@ -71,3 +71,4 @@ Meridian deploys faster and runs for three minutes. Nearby salvage supports earl
 - Show the actual team wait, active-round wait, countdown and rejected requests. Separate joining and cancelling so repeated joins cannot cancel a queue entry.
 Meridian marks the first nearby landing crystal, explains how cargo is secured, and leads into the choice between an open gate and the vault. Failure results identify lost cargo and artifacts.
 Meridian gives an optional 25-credit repeater detour, marked after the first pickup and paid on extraction.
+The vault names its relics and their value. The Compass has a distinct needle and Queue again remains fixed under the scrollable result.

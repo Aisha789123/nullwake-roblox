@@ -354,7 +354,9 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   elseif salvage then
    for _, item in ipairs(salvage:GetChildren()) do
     if item.Name == "Artifact" and item:IsA("BasePart") and item.Transparency < 1 then
-     wanted[item] = {"VAULT ARTIFACT", violet}
+     local recovery = item:FindFirstChildWhichIsA("ProximityPrompt")
+     local title = recovery and string.upper(recovery.ObjectText) or "VAULT ARTIFACT"
+     wanted[item] = {title, item:GetAttribute("ArtifactId") == "fluxCompass" and contractColor or violet}
     end
    end
   end
@@ -463,22 +465,32 @@ resultShade.BorderSizePixel = 0
 resultShade.Visible = false
 resultShade.Parent = gui
 
-local result = frame(resultShade, UDim2.new(.94, 0, 1, -24), UDim2.fromScale(.5, .5), "ScrollingFrame")
+local result = frame(resultShade, UDim2.new(.94, 0, 1, -24), UDim2.fromScale(.5, .5))
 result.Name = "ExpeditionResults"
 result.AnchorPoint = Vector2.new(.5, .5)
 Instance.new("UISizeConstraint", result).MaxSize = Vector2.new(405, 282)
-result.CanvasSize = UDim2.fromOffset(0, 282)
-result.ScrollingDirection = Enum.ScrollingDirection.Y
-result.ScrollBarImageColor3 = cyan
-result.ScrollBarThickness = 4
-local resultHeader = label(result, "", 12, 21, 12, violet, true)
-local summary = label(result, "", 32, 38, 27, cyan, true)
-local cargoResult = label(result, "", 77, 34, 16, white, true)
-local artifactResult = label(result, "", 111, 44, 13, muted, false)
-local earnings = label(result, "", 158, 33, 17, cyan, true)
-local contribution = label(result, "", 194, 31, 12, muted, false)
-local replay = button(result, "Queue again", 233, function() requestQueue("Queue") end, 0, .5)
-local dismiss = button(result, "Return to lobby", 233, function() remote:FireServer("Dismiss") end, .5, .5)
+local resultDetails = Instance.new("ScrollingFrame")
+resultDetails.Name = "Details"
+resultDetails.Size = UDim2.new(1, -5, 1, -55)
+resultDetails.CanvasSize = UDim2.fromOffset(0, 226)
+resultDetails.BackgroundTransparency = 1
+resultDetails.BorderSizePixel = 0
+resultDetails.ScrollingDirection = Enum.ScrollingDirection.Y
+resultDetails.ScrollBarImageColor3 = cyan
+resultDetails.ScrollBarThickness = 4
+resultDetails.Parent = result
+local resultHeader = label(resultDetails, "", 12, 21, 12, violet, true)
+local summary = label(resultDetails, "", 32, 38, 27, cyan, true)
+local cargoResult = label(resultDetails, "", 77, 34, 16, white, true)
+local artifactResult = label(resultDetails, "", 111, 44, 15, white, true)
+local earnings = label(resultDetails, "", 158, 33, 17, cyan, true)
+local contribution = label(resultDetails, "", 194, 31, 12, muted, false)
+local replay = button(result, "Queue again", 0, function() requestQueue("Queue") end, 0, .5)
+replay.Name = "Replay"
+replay.Position = UDim2.new(0, 14, 1, -48)
+replay.BackgroundColor3 = cyan
+replay.TextColor3 = navy
+local dismiss = button(result, "Return to lobby", 0, function() remote:FireServer("Dismiss") end, .5, .5)
 local resultArtifacts = {
  {"phaseLens", "Phase Lens"}, {"signalArchive", "Signal Archive"}, {"fluxCompass", "Flux Compass"},
 }
@@ -542,10 +554,10 @@ local function draw()
  replay.Visible = canReplay
  replay.Active = not pendingRequest
  replay.Text = pendingRequest and "Joining…" or "Queue again"
- dismiss.Position = canReplay and UDim2.new(.5, 14, 0, 233) or UDim2.fromOffset(14, 233)
+ dismiss.Position = UDim2.new(canReplay and .5 or 0, 14, 1, -48)
  dismiss.Size = canReplay and UDim2.new(.5, -19, 0, 38) or UDim2.new(1, -28, 0, 38)
  if showResult and outcome ~= previousResult then
-  result.CanvasPosition = Vector2.zero
+  resultDetails.CanvasPosition = Vector2.zero
   result.Position = UDim2.new(.5, 0, .5, 12)
   TweenService:Create(result, TweenInfo.new(.23, Enum.EasingStyle.Quad), {Position = UDim2.fromScale(.5, .5)}):Play()
  end
@@ -573,7 +585,7 @@ local function draw()
    if count > 0 then table.insert(artifacts, artifact[2] .. (count > 1 and (" ×" .. count) or "")) end
   end
   artifactResult.Text = trainingComplete and "Recover a sample and use the extraction control." or
-   (#artifacts > 0 and table.concat(artifacts, "  ·  ") or "No artifacts recovered.")
+   (#artifacts > 0 and ("Secured: " .. table.concat(artifacts, "  ·  ")) or "No artifacts recovered.")
   if not success and not trainingComplete then
    artifactResult.Text = #artifacts > 0 and ("Lost: " .. table.concat(artifacts, "  ·  "))
     or "Only cargo extracted through an open gate is kept."

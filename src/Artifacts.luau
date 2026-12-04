@@ -44,6 +44,9 @@ function Artifacts.sculpt(parent, definition, pivot, scale)
    part("Compass crown", Vector3.new(1.7, .23, .42), CFrame.Angles(0, 0, angle) * CFrame.new(0, 1.66, 0), Enum.Material.Neon, color)
   end
   part("Compass core", Vector3.new(.8, 2.8, .8), CFrame.Angles(0, 0, -.38), Enum.Material.Neon, color)
+  local point = part("Compass needle point", Vector3.new(1.05, 1.15, .34),
+   CFrame.Angles(0, 0, -.38) * CFrame.new(0, 1.08, .3), Enum.Material.Neon, Color3.fromRGB(255, 242, 188))
+  point.Shape = Enum.PartType.Wedge
   part("Gyroscope mount", Vector3.new(2.9, .18, .24), CFrame.Angles(0, 0, -.38), Enum.Material.Metal, shell)
  end
  model.Parent = parent
