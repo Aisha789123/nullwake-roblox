@@ -75,3 +75,4 @@ The vault names its relics and their value. The Compass has a distinct needle an
 Glacier points to nearby starting salvage and explains the choice between recovery and the relay route.
 Meridian repeaters offer one team choice per expedition: an extraction credit bonus or a forty-second reveal of amber samples in the Survey Bunker.
 Glacier marks the closest shelter in a whiteout, identifies the exposed vault route, and gives relay synchronization its own interaction key.
+The vault opening, relic recovery and extraction each have distinct feedback. Glacier relics use the same recognizable shapes as the collection.

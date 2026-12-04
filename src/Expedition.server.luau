@@ -327,7 +327,7 @@ local function finish(player,reason,gateName)
    end
   end)
  end
- if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted") end
+ if reason == "Extracted" and credited then feedback:FireClient(player, "Extracted", run.score) end
  if reason~="Signal lost" then position(player,Vector3.new(0,5,23)) end
 end
 local function loadProfile(player)
@@ -557,7 +557,7 @@ local function installSalvage(map)
    attr(player, "Rare", run.rare)
   end
   attr(player,"Cargo",run.score)
-  feedback:FireClient(player, "Cargo", value, part.Position)
+  feedback:FireClient(player, artifact and "Relic" or "Cargo", value, part.Position, artifact and part:GetAttribute("ArtifactName"))
   if artifact then
    if activeMap == maps[1] and part:GetAttribute("ArtifactId") == "fluxCompass" then
     vaultText.Text = "COMPASS CLAIMED   /   CHECK REMAINING RELICS"
@@ -633,7 +633,7 @@ local function openVault()
  vaultOpen = true
  for item,itemPrompt in pairs(stock) do
   if item.Name == "Artifact" then
-   item.Transparency = activeMap == maps[1] and .99 or 0
+   item.Transparency = .99
    itemPrompt.Enabled = true
   end
  end
@@ -642,6 +642,7 @@ local function openVault()
   for _, light in ipairs(vaultLights) do light.Color = Color3.fromRGB(91, 233, 255) end
  end
  publish()
+ for player in pairs(active) do feedback:FireClient(player, "VaultOpened") end
 end
 
 local function installRelays(map)
@@ -956,17 +957,17 @@ local function begin(teams)
  end
  table.sort(artifacts, function(left, right) return left.Position.X < right.Position.X end)
  local definitions = {
-  {id = "phaseLens", name = "Phase Lens", value = 35},
-  {id = "signalArchive", name = "Signal Archive", value = 40},
-  {id = "fluxCompass", name = "Flux Compass", value = 45},
+  phaseLens = 35, signalArchive = 40, fluxCompass = 45,
  }
  for index, item in ipairs(artifacts) do
-  local definition = (meridian and Artifacts.catalog or definitions)[index]
+  local definition = Artifacts.catalog[index]
   if definition then
    item:SetAttribute("ArtifactId", definition.id)
-   item:SetAttribute("SalvageValue", definition.value)
-   stock[item].ObjectText = string.format("%s · +%d", definition.name, definition.value)
-   if meridian and not item:FindFirstChild(definition.name) then
+   local value = meridian and definition.value or definitions[definition.id]
+   item:SetAttribute("ArtifactName", definition.name)
+   item:SetAttribute("SalvageValue", value)
+   stock[item].ObjectText = string.format("%s · +%d", definition.name, value)
+   if not item:FindFirstChild(definition.name) then
     local model = Artifacts.sculpt(item, definition, CFrame.new(item.Position), 1.15)
     for _, piece in model:GetChildren() do piece:SetAttribute("OpenTransparency", piece.Transparency) end
     local function refresh()

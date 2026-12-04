@@ -287,19 +287,43 @@ local function shakeCamera()
  end)
 end
 
-local chimeSpeed = {Cargo = 1.24, Synchronized = .92, Extracted = .72}
-feedback.OnClientEvent:Connect(function(kind, value, position)
+local eventBanner = frame(gui, UDim2.new(.86, 0, 0, 44), UDim2.new(.5, 0, .28, 0))
+eventBanner.Name = "ExpeditionEvent"
+eventBanner.AnchorPoint = Vector2.new(.5, 0)
+eventBanner.ZIndex = 3
+eventBanner.Visible = false
+Instance.new("UISizeConstraint", eventBanner).MaxSize = Vector2.new(340, 44)
+local eventText = label(eventBanner, "", 0, 44, 14, cyan, true)
+eventText.ZIndex = 4
+eventText.TextXAlignment = Enum.TextXAlignment.Center
+local bannerSequence = 0
+local function announce(message, color)
+ bannerSequence += 1
+ local sequence = bannerSequence
+ eventText.Text = message
+ eventText.TextColor3 = color
+ eventBanner.Visible = true
+ task.delay(2.4, function()
+  if sequence == bannerSequence then eventBanner.Visible = false end
+ end)
+end
+local chimeSpeed = {Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08, Extracted = .72}
+feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  local speed = chimeSpeed[kind]
  if speed then
   feedbackSound.PlaybackSpeed = speed
   feedbackSound:Stop()
   feedbackSound:Play()
  end
- if kind == "Cargo" then
+ if kind == "Cargo" or kind == "Relic" then
   showCargo(value, position)
+  if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
+ elseif kind == "VaultOpened" then
+  announce("VAULT OPEN  /  RELICS AVAILABLE", violet)
  elseif kind == "Pulse" then
   shakeCamera()
  elseif kind == "Extracted" then
+  announce(string.format("EXTRACTED  /  %d CARGO SECURED", value or 0), cyan)
   extractionGlow.BackgroundTransparency = .76
   TweenService:Create(extractionGlow, TweenInfo.new(.55), {BackgroundTransparency = 1}):Play()
  end
@@ -599,6 +623,7 @@ local function draw()
  if (status~=previousStatus or outcome~=previousResult) and UserInputService.GamepadEnabled then
   GuiService.SelectedObject=showResult and (canReplay and replay or dismiss) or (training and exitTraining or (panel.Visible and (profileUnavailable and retryProfile or play) or nil))
  end
+ if status == "Queued" or (showResult and outcome ~= "Extracted") then eventBanner.Visible = false end
  previousStatus=status
  previousResult=outcome
  if showResult then
