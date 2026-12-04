@@ -52,5 +52,8 @@ return table.freeze({
  LegacyAmberContractsEnabled = false,
  LegacyVaultTimingEnabled = false,
  RoundDuration = 180,
+ GreedMaximumBonus = .5,
+ OverloadAt = 120,
+ OverloadReinforcementInterval = 15,
  GateWarmup = 30,
 })

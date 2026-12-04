@@ -133,3 +133,4 @@ Wisp Index in Solo: fresh catalog rendered all 20 slots and masked unknown speci
 Wisp showcase Solo: staged ownership attributes produced an overhead rarity tag, enlarged follower, Hall of Wisps display and a Shiny Mythic announcement. Profile replay checks capped fusion at three stars and ignored stale submissions. Three copies fuse into one upgraded copy.
 Blaster skins Solo: unearned Wisp Prism refused, Ember purchase debited 10 only once, and the gun and shot showed the Ember palette during an expedition.
 Solo: Elite spawned with a crown and 180 health; three 40-health Swarmers arrived at the first natural reinforcement. Two staged live Swarmers died in two shots each and displayed x2. The warning still locks aim at the starting position.
+Solo: at the natural two-minute Overload, Greed was 1.33, the alarm event fired and eight drones were active. Extracting with eight cargo paid the displayed bonus. Overload, Greed and the combat folder reset afterward.

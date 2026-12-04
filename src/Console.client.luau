@@ -224,6 +224,11 @@ local timer=label(hud,"",8,29,22,cyan,true)
 local inventory=label(hud,"",37,25,15,white,true)
 local alert=label(hud,"",64,29,13,Color3.fromRGB(255,189,109),true)
 local contract = label(hud, "", 91, 33, 12, violet, true)
+local greedTrack = frame(hud, UDim2.new(1, -28, 0, 5), UDim2.fromOffset(14, 99))
+local greedFill = Instance.new("Frame")
+greedFill.BackgroundColor3 = Color3.fromRGB(255, 166, 83)
+greedFill.BorderSizePixel = 0
+greedFill.Parent = greedTrack
 local signal = label(hud, "", 120, 29, 12, violet, true)
 local weatherCorrection = Instance.new("ColorCorrectionEffect")
 weatherCorrection.Name = "NullwakeWeather"
@@ -311,7 +316,7 @@ local function announce(message, color)
   if sequence == bannerSequence then eventBanner.Visible = false end
  end)
 end
-local chimeSpeed = {Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08, Extracted = .72}
+local chimeSpeed = {Overload = .54, Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08, Extracted = .72}
 feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  local speed = chimeSpeed[kind]
  if speed then
@@ -322,6 +327,8 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  if kind == "Cargo" or kind == "Relic" then
   showCargo(value, position)
   if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
+ elseif kind == "Overload" then
+  announce("OVERLOAD  /  MORE DRONES", Color3.fromRGB(255, 105, 105))
  elseif kind == "DroneCombo" then
   announce("x" .. value .. "  DRONE COMBO", cyan)
  elseif kind == "VaultOpened" then
@@ -583,12 +590,16 @@ local function draw()
  local phaseMode = state:GetAttribute("MatchMode")
  local weatherName = state:GetAttribute("Weather")
  local snowMap = state:GetAttribute("MapName") == "Glacier Relay"
- local weatherLook = active and weatherName == "Active" and (snowMap and "Snow" or "Dark") or ""
+ local overloaded = active and state:GetAttribute("Overload") == true
+ local weatherLook = overloaded and "Overload" or (active and weatherName == "Active" and (snowMap and "Snow" or "Dark") or "")
  if weatherLook ~= lastWeatherLook then
   lastWeatherLook = weatherLook
   if weatherTween then weatherTween:Cancel() end
   local correction = {Brightness = 0, Saturation = 0, TintColor = Color3.new(1, 1, 1)}
-  if weatherLook == "Snow" then
+  if weatherLook == "Overload" then
+   correction.TintColor = Color3.fromRGB(255, 150, 150)
+   correction.Contrast = .08
+  elseif weatherLook == "Snow" then
    correction = {Brightness = .07, Saturation = -.38, TintColor = Color3.fromRGB(190, 219, 255)}
   elseif weatherLook == "Dark" then
    correction = {Brightness = -.18, Saturation = -.24, TintColor = Color3.fromRGB(199, 205, 230)}
@@ -667,6 +678,8 @@ local function draw()
    if revives > 0 then table.insert(notes, string.format("Revived %d teammate%s", revives, revives == 1 and "" or "s")) end
    local bonus = attr("ContractBonus") or 0
    if bonus > 0 then table.insert(notes, "+" .. bonus .. " contract") end
+   local greedBonus = attr("GreedBonus") or 0
+   if greedBonus > 0 then table.insert(notes, "+" .. greedBonus .. " greed") end
    local signalBonus = attr("SignalBonus") or 0
    if signalBonus > 0 then table.insert(notes, "+" .. signalBonus .. " repeater") end
    if #notes == 0 then table.insert(notes, success and "Cargo deposited in staging." or "Unbanked cargo was lost.") end
@@ -791,8 +804,12 @@ local function draw()
   signal.Text = meridian and "REPEATER  /  +25 ON EXTRACT OR 40s BUNKER SCAN"
    or string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
  end
+ greedTrack.Visible = false
  if active then
-  timer.Text = clock
+  local greed = state:GetAttribute("Greed") or 1
+  timer.Text = string.format("%s    ×%.2f", clock, greed)
+  greedTrack.Visible = true
+  greedFill.Size = UDim2.fromScale(math.clamp((greed - 1) / Config.GreedMaximumBonus, 0, 1), 1)
   inventory.Text = "CARGO  " .. (attr("Cargo") or 0) .. "    /    WISPS  " .. (attr("CarriedWisps") or 0)
   if downedUntil then
    alert.Text = "Stay still. A teammate can revive you."
@@ -800,6 +817,8 @@ local function draw()
    alert.Text = closingNotice
   elseif hazardText ~= "" then
    alert.Text = hazardText
+  elseif overloaded then
+   alert.Text = "OVERLOAD. Grab loot or extract."
   elseif weatherName == "Active" and snowMap then
    alert.Text = attr("SnowSheltered") and "In shelter. Wait or cross." or "Whiteout. Find cover."
   elseif attr("FirstExpedition") and Config.RoundDuration - remain < Config.FirstTipsDuration then

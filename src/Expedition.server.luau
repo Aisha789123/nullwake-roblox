@@ -106,6 +106,12 @@ local hazard=""
 local conditionName = ""
 local requiredGate = ""
 local gateOpensAt = 0
+local roundStartedAt = 0
+local overload = false
+local function greedAt(timestamp)
+ local progress = math.clamp((timestamp - roundStartedAt) / Config.RoundDuration, 0, 1)
+ return math.floor((1 + progress * Config.GreedMaximumBonus) * 100) / 100
+end
 local closingGate
 local gateClosesAt = 0
 local closingAnnounced = false
@@ -308,6 +314,9 @@ local function finish(player,reason,gateName)
  active[player]=nil
  local contractCompleted = Config.LegacyAmberContractsEnabled and reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
+ local greedBonus = math.floor(score * (greedAt(now()) - 1) + .00001)
+ score += greedBonus
+ attr(player, "GreedBonus", greedBonus)
  if contractCompleted then score += CONTRACT_BONUS end
  local signalChallenge = signalChallenges[run.teamId]
  local signalCompleted = reason == "Extracted" and signalChallenge and signalChallenge.completed
@@ -682,8 +691,16 @@ end
 
 local function updateThreats(timestamp)
  if not threats then return end
+ if not overload and timestamp - roundStartedAt >= Config.OverloadAt then
+  overload = true
+  state:SetAttribute("Overload", true)
+  nextReinforcement = timestamp
+  for player in pairs(active) do feedback:FireClient(player, "Overload") end
+ end
+ local greed = greedAt(timestamp)
+ if state:GetAttribute("Greed") ~= greed then state:SetAttribute("Greed", greed) end
  if timestamp >= nextReinforcement then
-  local available = Config.DroneCap - threats.count
+  local available = Config.DroneCap - (overload and 0 or 1) - threats.count
   if available >= Config.SwarmerGroup then
    local groupIndex = threats.count + 1
    for slot = 1, Config.SwarmerGroup do
@@ -692,7 +709,7 @@ local function updateThreats(timestamp)
   elseif available > 0 then
    spawnThreat(threats.count + 1, "Scout")
   end
-  nextReinforcement += Config.DroneReinforcementInterval
+  nextReinforcement += overload and Config.OverloadReinforcementInterval or Config.DroneReinforcementInterval
  end
  for part, droneEntry in pairs(threats.drones) do
   if not droneEntry.target then
@@ -1152,6 +1169,9 @@ local function begin(teams)
  stock, switches, doors = activeMap.stock, activeMap.switches, activeMap.doors
  phase="Expedition"
  local startedAt = now()
+ roundStartedAt, overload = startedAt, false
+ state:SetAttribute("Greed", 1)
+ state:SetAttribute("Overload", false)
  startThreats(startedAt)
  local meridian = activeMap == maps[1]
  deadline = startedAt + Config.RoundDuration
@@ -1273,7 +1293,7 @@ local function begin(teams)
     joinedExpedition[player] = true
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
-    for _, key in ipairs({"Banked", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
+    for _, key in ipairs({"Banked", "GreedBonus", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
      "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass", "ResultRevives", "DailyBonus"}) do
      attr(player, key, 0)
     end
@@ -1329,6 +1349,9 @@ local function updateWeather(timestamp)
 end
 
 local function endRound()
+ overload = false
+ state:SetAttribute("Overload", false)
+ state:SetAttribute("Greed", 1)
  if threatFolder then threatFolder.Parent = nil end
  threatFolder, threats = nil, nil
  for player in pairs(active) do finish(player,"Window expired") end

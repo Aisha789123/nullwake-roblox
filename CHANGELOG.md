@@ -88,3 +88,4 @@ The lobby Wisp Index tracks all 20 species and Shiny discoveries.
 The lobby showcases rare Wisps, and matching copies can fuse into an upgraded Wisp.
 Six cosmetic palettes are available in the Locker through credits, levels or a complete Wisp Index.
 Added fast Swarmers, a crowned Elite with a guaranteed Core, and short kill combos that increase dropped cargo.
+Staying longer increases extraction cargo up to ×1.50. At two minutes, Overload adds reinforcements, a red tint and an alarm.
