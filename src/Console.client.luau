@@ -244,7 +244,7 @@ local SoundService = game:GetService("SoundService")
 local feedback = ReplicatedStorage:WaitForChild("NullwakeFeedback")
 local feedbackSound = Instance.new("Sound")
 feedbackSound.Name = "NullwakeFeedbackChime"
-feedbackSound.SoundId = "rbxassetid://4110925712"
+feedbackSound.SoundId = Config.FeedbackAsset
 feedbackSound.Volume = .32
 feedbackSound.Parent = SoundService
 
@@ -316,7 +316,15 @@ local function announce(message, color)
   if sequence == bannerSequence then eventBanner.Visible = false end
  end)
 end
-local chimeSpeed = {Overload = .54, Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08, Extracted = .72}
+local overloadAlarm = Instance.new("Sound")
+overloadAlarm.Name = "NullwakeOverloadAlarm"
+overloadAlarm.SoundId = Config.FeedbackAsset
+overloadAlarm.PlaybackSpeed = Config.AlarmPitch
+overloadAlarm.Volume = .18
+overloadAlarm.Looped = true
+overloadAlarm.Parent = SoundService
+local chimeSpeed = {Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08,
+ Extracted = Config.ExtractPitch, DroneDown = Config.DroneDownPitch}
 feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  local speed = chimeSpeed[kind]
  if speed then
@@ -591,6 +599,11 @@ local function draw()
  local weatherName = state:GetAttribute("Weather")
  local snowMap = state:GetAttribute("MapName") == "Glacier Relay"
  local overloaded = active and state:GetAttribute("Overload") == true
+ if overloaded and not overloadAlarm.IsPlaying then
+  overloadAlarm:Play()
+ elseif not overloaded and overloadAlarm.IsPlaying then
+  overloadAlarm:Stop()
+ end
  local weatherLook = overloaded and "Overload" or (active and weatherName == "Active" and (snowMap and "Snow" or "Dark") or "")
  if weatherLook ~= lastWeatherLook then
   lastWeatherLook = weatherLook

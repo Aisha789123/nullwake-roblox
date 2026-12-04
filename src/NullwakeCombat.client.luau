@@ -122,7 +122,8 @@ task.spawn(function()
  end
 end)
 local sound = Instance.new("Sound")
-sound.SoundId = "rbxasset://sounds/electronicpingshort.wav"
+sound.Name = "NullwakeBlasterCue"
+sound.SoundId = Config.FeedbackAsset
 sound.Volume = .35
 sound.Parent = game:GetService("SoundService")
 Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, origin, impact, shooter, hit)
@@ -142,7 +143,7 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, or
  beam.Parent = workspace
  Debris:AddItem(beam, .19)
  if shooter == player then
-  sound.PlaybackSpeed = hit and 1.65 or 1
+  sound.PlaybackSpeed = hit and Config.BlasterHitPitch or Config.BlasterShotPitch
   sound:Play()
   if hit then
    marker.Visible = true

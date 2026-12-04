@@ -130,7 +130,8 @@ local notice = label("TextLabel", "", UDim2.new(.8, 0, 0, 58), UDim2.fromScale(.
 notice.AnchorPoint = Vector2.new(.5, 0)
 notice.Visible = false
 local chime = Instance.new("Sound")
-chime.SoundId = "rbxassetid://4110925712"
+chime.Name = "WispCue"
+chime.SoundId = Config.FeedbackAsset
 chime.Volume = .32
 chime.Parent = gui
 
@@ -235,7 +236,7 @@ flash.BorderSizePixel = 0
 flash.ZIndex = 0
 flash.Parent = gui
 local tweenService = game:GetService("TweenService")
-local function announce(message, rarity, playSound, special)
+local function announce(message, rarity, playSound, special, pitch)
  noticeId += 1
  local id = noticeId
  notice.Text, notice.TextColor3 = message, Wisps.rarityColor(rarity)
@@ -247,7 +248,10 @@ local function announce(message, rarity, playSound, special)
   tweenService:Create(flash, TweenInfo.new(.6), {BackgroundTransparency = 1}):Play()
  end
  notice.Visible = true
- if playSound then chime.PlaybackSpeed = rarity >= 5 and .8 or 1.12; chime:Play() end
+ if playSound then
+  chime.PlaybackSpeed = pitch or Config.HatchPitches[rarity]
+  chime:Play()
+ end
  task.delay(rarity >= 5 and 4 or 2.8, function() if id == noticeId then notice.Visible = false end end)
 end
 local seenLoginHatch
@@ -265,7 +269,7 @@ showLoginHatch()
 
 Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, first, second, finderId)
  if kind == "WispCore" then
-  announce("WISP CORE  /  EXTRACT TO KEEP", 3, false)
+  announce("WISP CORE  /  EXTRACT TO KEEP", 3, true, false, Config.CorePitch)
  elseif kind == "WispHatch" then
   local best, rarest, shiny, count
   for key, quantity in pairs(first) do

@@ -90,3 +90,4 @@ Six cosmetic palettes are available in the Locker through credits, levels or a c
 Added fast Swarmers, a crowned Elite with a guaranteed Core, and short kill combos that increase dropped cargo.
 Staying longer increases extraction cargo up to ×1.50. At two minutes, Overload adds reinforcements, a red tint and an alarm.
 Larger touch targets, comfortable spacing and controller access to the Wisp Index.
+Added separate audio cues for drone defeat, Core pickup and hatch rarities, and an Overload loop.

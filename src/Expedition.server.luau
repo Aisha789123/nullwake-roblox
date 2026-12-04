@@ -602,6 +602,7 @@ end
 
 local function droneDrop(shooter, origin, cargo, minimumRarity)
  if shooter then
+  feedback:FireClient(shooter, "DroneDown")
   local run = active[shooter]
   local timestamp = now()
   if run then
