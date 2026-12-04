@@ -79,3 +79,4 @@ The vault opening, relic recovery and extraction each have distinct feedback. Gl
 Selecting a mode immediately after closing results now applies before a rapid queue request.
 Added server-validated Null Blaster shots and an expedition dash.
 Added Scout Drones and a Vault Warden to both maps, with timed reinforcements, laser warnings and recoverable cargo.
+Added 20 original collectible Wisps, drone and guaranteed vault Cores, extraction hatches and lobby followers.

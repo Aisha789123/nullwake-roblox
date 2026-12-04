@@ -1,0 +1,148 @@
+local Players = game:GetService("Players")
+local Storage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local HttpService = game:GetService("HttpService")
+local Wisps = require(Storage:WaitForChild("NullwakeWisps"))
+local player = Players.LocalPlayer
+local remote = Storage:WaitForChild("NullwakeAction")
+local gui = Instance.new("ScreenGui")
+gui.Name = "NullwakeWispCollection"
+gui.ResetOnSpawn = false
+gui.DisplayOrder = 5
+gui.Parent = player:WaitForChild("PlayerGui")
+
+local function label(class, name, size, pos, parent)
+ local item = Instance.new(class)
+ item.Name, item.Size, item.Position = name, size, pos
+ item.Text = name
+ item.Font = Enum.Font.GothamBold
+ item.TextSize = 14
+ item.TextWrapped = true
+ item.TextColor3 = Color3.fromRGB(228, 245, 255)
+ item.BackgroundColor3 = Color3.fromRGB(19, 34, 52)
+ item.Parent = parent
+ Instance.new("UICorner", item).CornerRadius = UDim.new(0, 7)
+ return item
+end
+
+local open = label("TextButton", "Wisps", UDim2.fromOffset(93, 42), UDim2.new(1, -105, 0, 12), gui)
+local carried = label("TextLabel", "WISPS  0", UDim2.fromOffset(93, 32), UDim2.new(1, -105, 0, 12), gui)
+local grid = Instance.new("ScrollingFrame")
+grid.Name = "Collection"
+grid.Size = UDim2.new(.86, 0, .56, 0)
+grid.Position = UDim2.fromScale(.5, .47)
+grid.AnchorPoint = Vector2.new(.5, .5)
+grid.BackgroundColor3 = Color3.fromRGB(12, 24, 39)
+grid.CanvasSize = UDim2.new()
+grid.AutomaticCanvasSize = Enum.AutomaticSize.Y
+grid.Visible = false
+grid.Parent = gui
+local layout = Instance.new("UIGridLayout")
+layout.CellSize = UDim2.new(.31, 0, 0, 54)
+layout.CellPadding = UDim2.new(.018, 0, 0, 6)
+layout.Parent = grid
+local notice = label("TextLabel", "", UDim2.new(.8, 0, 0, 58), UDim2.fromScale(.5, .07), gui)
+notice.AnchorPoint = Vector2.new(.5, 0)
+notice.Visible = false
+local chime = Instance.new("Sound")
+chime.SoundId = "rbxassetid://4110925712"
+chime.Volume = .32
+chime.Parent = gui
+
+local function redraw()
+ for _, child in grid:GetChildren() do
+  if child:IsA("GuiObject") then child.Parent = nil end
+ end
+ local raw = player:GetAttribute("NW_WispCollection")
+ local valid, collection = pcall(HttpService.JSONDecode, HttpService, raw or "{}")
+ if not valid then return end
+ local keys = {}
+ for key in pairs(collection) do table.insert(keys, key) end
+ table.sort(keys)
+ if #keys == 0 then label("TextLabel", "Extract with a Wisp Core", UDim2.new(), UDim2.new(), grid) end
+ for _, key in ipairs(keys) do
+  local info, shiny = Wisps.describe(key)
+  if info then
+   local equipped = player:GetAttribute("NW_EquippedWisp") == key
+   local text = (shiny and "Shiny " or "") .. info.name .. " ×" .. collection[key]
+   local tile = label("TextButton", text .. "\n" .. (equipped and "Equipped" or Wisps.rarityNames[info.rarity]), UDim2.new(), UDim2.new(), grid)
+   tile.TextColor3 = Wisps.rarityColor(info.rarity)
+   tile.Activated:Connect(function() remote:FireServer("EquipWisp", key) end)
+  end
+ end
+end
+
+local function status()
+ local state = player:GetAttribute("NW_Status")
+ open.Visible = state == "Lobby"
+ carried.Visible = state == "Expedition"
+ carried.Text = "WISPS  " .. (player:GetAttribute("NW_CarriedWisps") or 0)
+ if not open.Visible then grid.Visible = false end
+end
+open.Activated:Connect(function() grid.Visible = not grid.Visible; if grid.Visible then redraw() end end)
+for _, attr in ipairs({"NW_WispCollection", "NW_EquippedWisp"}) do
+ player:GetAttributeChangedSignal(attr):Connect(function() if grid.Visible then redraw() end end)
+end
+player:GetAttributeChangedSignal("NW_Status"):Connect(status)
+player:GetAttributeChangedSignal("NW_CarriedWisps"):Connect(status)
+status()
+
+local noticeId = 0
+local function announce(message, rarity, playSound)
+ noticeId += 1
+ local id = noticeId
+ notice.Text, notice.TextColor3 = message, Wisps.rarityColor(rarity)
+ notice.TextSize = rarity >= 5 and 23 or 16
+ notice.Visible = true
+ if playSound then chime.PlaybackSpeed = rarity >= 5 and .8 or 1.12; chime:Play() end
+ task.delay(rarity >= 5 and 4 or 2.8, function() if id == noticeId then notice.Visible = false end end)
+end
+Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, first, second)
+ if kind == "WispCore" then
+  announce("WISP CORE  /  EXTRACT TO KEEP", 3, false)
+ elseif kind == "WispHatch" then
+  local best, rarest, shiny, count
+  for key, quantity in pairs(first) do
+   local info, golden = Wisps.describe(key)
+   count = (count or 0) + quantity
+   if info and (not best or info.rarity > rarest) then best, rarest, shiny = info.name, info.rarity, golden end
+  end
+  if best then announce("HATCHED  /  " .. (shiny and "Shiny " or "") .. best .. "  ·  " .. Wisps.rarityNames[rarest] .. (count > 1 and ("  +" .. (count - 1) .. " more") or ""), rarest, true) end
+ elseif kind == "WispFound" and first ~= player.DisplayName then
+  local info, shiny = Wisps.describe(second)
+  if info then announce(first .. " hatched " .. (shiny and "Shiny " or "") .. info.name, info.rarity, false) end
+ end
+end)
+
+local followers = {}
+local function hideFollower(other)
+ local entry = followers[other]
+ if not entry then return end
+ entry.model.Parent = nil
+ followers[other] = nil
+end
+Players.PlayerRemoving:Connect(hideFollower)
+RunService.RenderStepped:Connect(function(dt)
+ local time = os.clock()
+ for _, other in ipairs(Players:GetPlayers()) do
+  local key = other:GetAttribute("NW_EquippedWisp")
+  local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
+  if not key or not root or other:GetAttribute("NW_Status") ~= "Lobby" then
+   hideFollower(other)
+  else
+   local goal = root.CFrame * CFrame.new(2.4, .6 + math.sin(time * 3) * .28, 2.5)
+   local entry = followers[other]
+   if entry and entry.key ~= key then hideFollower(other); entry = nil end
+   if not entry then
+    local model = Wisps.model(key)
+    if model then
+     model:PivotTo(goal)
+     model.Parent = workspace
+     entry = {key = key, model = model}
+     followers[other] = entry
+    end
+   end
+   if entry then entry.model:PivotTo(entry.model:GetPivot():Lerp(goal, math.min(1, dt * 10))) end
+  end
+ end
+end)

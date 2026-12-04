@@ -5,3 +5,4 @@ Original architecture, signage, script-generated geometry, portal effects, inter
 ## Expedition feedback
 Uses Roblox Creator Hub's collectible feedback chime, rbxassetid://4110925712, for cargo pickup, relay synchronization and extraction. The three cues use different playback speeds. Source: https://create.roblox.com/docs/tutorials/use-case-tutorials/audio/in-game-sounds
 Null Blaster shot and hit: Roblox built-in electronicpingshort.wav, played at two pitches.
+Wisp hatch uses the existing Nullwake feedback chime, Roblox asset 4110925712.

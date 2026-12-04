@@ -5,6 +5,8 @@ local Party = require(script.Parent.NullwakeParty)
 local Combat = require(script.Parent.NullwakeCombat)
 local Threats = require(script.Parent.NullwakeThreats)
 local Config = require(ReplicatedStorage.NullwakeConfig)
+local Wisps = require(ReplicatedStorage.NullwakeWisps)
+local HttpService = game:GetService("HttpService")
 local Recovery = require(script.Parent.NullwakeRecovery)
 local Drone = require(script.Parent.NullwakeDrone)
 local Artifacts = require(script.Parent.NullwakeArtifacts)
@@ -221,6 +223,8 @@ local function sendProfile(player)
   attr(player, artifactId, data.collection[artifactId] or 0)
  end
  attr(player, "contracts", data.contracts)
+ attr(player, "WispCollection", HttpService:JSONEncode(data.wispProgress.wisps))
+ attr(player, "EquippedWisp", data.wispProgress.equippedWisp)
 end
 local function trail(player)
  local character=player.Character
@@ -289,9 +293,19 @@ local function finish(player,reason,gateName)
  if reason == "Extracted" then
   credited, dailyBonus, receipt = Profiles.change(player, {
    kind = "bank", score = score, artifacts = run.artifacts, collection = run.collection,
-   contract = contractCompleted, day = math.floor(os.time() / 86400),
+   wisps = run.wisps, contract = contractCompleted, day = math.floor(os.time() / 86400),
   })
   recentBank[player] = receipt
+ end
+ attr(player, "CarriedWisps", 0)
+ if reason == "Extracted" and credited and next(run.wisps) then
+  feedback:FireClient(player, "WispHatch", run.wisps)
+  for key in pairs(run.wisps) do
+   local species = Wisps.describe(key)
+   if species and species.rarity >= 5 then
+    feedback:FireAllClients("WispFound", player.DisplayName, key)
+   end
+  end
  end
  attr(player, "DailyBonus", dailyBonus or 0)
  attr(player, "ScanUntil", nil)
@@ -532,29 +546,35 @@ end
 
 local function droneDrop(_, origin, cargo, minimumRarity)
  local pickup = Instance.new("Part")
- pickup.Name = "Drone salvage"
+ pickup.Name = minimumRarity and "Wisp Core" or "Drone salvage"
  pickup.Anchored, pickup.CanCollide, pickup.CanTouch = true, false, false
  pickup.Material = Enum.Material.Neon
- pickup.Color = cargo == Config.DroneAmberCargo and rareColor or commonColor
+ pickup.Color = minimumRarity and Color3.fromRGB(209, 146, 255) or (cargo == Config.DroneAmberCargo and rareColor or commonColor)
  pickup.Size = Vector3.new(2, 1.4, 2)
  pickup.Position = Vector3.new(origin.X, 2, origin.Z)
  pickup:SetAttribute("CoreRarity", minimumRarity)
  pickup.Parent = threatFolder
- local action = prompt(pickup, "Recover cargo", .35, function(player, interaction)
+ local action = prompt(pickup, minimumRarity and "Recover Wisp Core" or "Recover cargo", .35, function(player, interaction)
   interaction.Enabled = false
   local run = active[player]
   run.score += cargo
   attr(player, "Cargo", run.score)
-  feedback:FireClient(player, "Cargo", cargo, pickup.Position)
+  if cargo > 0 then feedback:FireClient(player, "Cargo", cargo, pickup.Position) end
+  if minimumRarity then
+   local key = Wisps.roll(random, minimumRarity)
+   run.wisps[key] = (run.wisps[key] or 0) + 1
+   attr(player, "CarriedWisps", (player:GetAttribute("NW_CarriedWisps") or 0) + 1)
+   feedback:FireClient(player, "WispCore")
+  end
   pickup.Parent = nil
  end, nil, activeMap)
- action.ObjectText = "+" .. cargo .. " cargo"
+ action.ObjectText = minimumRarity and "Extract to keep it" or ("+" .. cargo .. " cargo")
 end
 
 local function spawnThreat(index, warden)
  local center = activeMap.hazardCenter
  local radius = warden and 12 or 39 + (index % 2) * 11
- local angle = index * math.pi * .65
+ local angle = (index % 5) * math.pi * .24
  local home = center + Vector3.new(math.cos(angle) * radius, warden and 8 or 6, math.sin(angle) * radius)
  local part = Instance.new("Part")
  part.Name = warden and "Vault Warden" or "Scout Drone"
@@ -731,6 +751,7 @@ local function openVault()
   for _, light in ipairs(vaultLights) do light.Color = Color3.fromRGB(91, 233, 255) end
  end
  publish()
+ droneDrop(nil, activeMap.hazardCenter + Vector3.new(0, 0, -6), 0, 3)
  for player in pairs(active) do feedback:FireClient(player, "VaultOpened") end
 end
 
@@ -987,6 +1008,10 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
+ elseif action == "EquipWisp" and player:GetAttribute("NW_Status") == "Lobby"
+  and type(target) == "string" and profile.wispProgress.wisps[target] and Wisps.describe(target) then
+  Profiles.change(player, {kind = "wispEquip", id = target})
+  sendProfile(player)
  elseif action == "DisplayArtifact" and player:GetAttribute("NW_Status") == "Lobby" and type(target) == "string" then
   exhibit(player, target, profile)
  elseif action == "Scan" and active[player] and not downed[player] then
@@ -1126,7 +1151,8 @@ local function begin(teams)
   for _, player in ipairs(team.members) do
    local humanoid = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
    if humanoid and humanoid.Health > 0 then
-    active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}, teamId = nextTeamId}
+    active[player] = {score = 0, artifacts = 0, rare = 0, collection = {}, wisps = {}, teamId = nextTeamId}
+    attr(player, "CarriedWisps", 0)
     attr(player, "Rare", 0)
     attr(player, "TeamId", nextTeamId)
     attr(player, "SignalProgress", 0)

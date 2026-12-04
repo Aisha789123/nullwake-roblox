@@ -1,4 +1,5 @@
 local ProfileData = {}
+local WispProgress = require(script.Parent.NullwakeWispProgress)
 
 local RECEIPT_LIFETIME = 7 * 24 * 60 * 60
 local STATS = {"xp", "credits", "extracts", "artifacts", "best", "contracts", "dailyDay"}
@@ -6,6 +7,7 @@ local STATS = {"xp", "credits", "extracts", "artifacts", "best", "contracts", "d
 function ProfileData.read(stored)
  local data = {owned = {}, collection = {}}
  local source = type(stored) == "table" and stored or {}
+ data.wispProgress = WispProgress.read(source.wispProgress)
  data.dailyToken = type(source.dailyToken) == "string" and source.dailyToken or nil
  for _, name in ipairs(STATS) do
   local value = source[name]
@@ -28,7 +30,10 @@ end
 
 function ProfileData.apply(data, operation)
  local dailyBonus = 0
- if operation.kind == "bank" then
+ if operation.kind == "wispEquip" then
+  WispProgress.apply(data.wispProgress, operation)
+ elseif operation.kind == "bank" then
+  WispProgress.apply(data.wispProgress, {kind = "wispBank", wisps = operation.wisps or {}})
   data.xp += operation.score * 2
   data.credits += operation.score
   data.extracts += 1
