@@ -86,3 +86,4 @@ Added three first-expedition tips, a hit marker and a lobby motif. Drone shots n
 Day seven now reveals the login Wisp in the lobby after the reward is saved.
 The lobby Wisp Index tracks all 20 species and Shiny discoveries.
 The lobby showcases rare Wisps, and matching copies can fuse into an upgraded Wisp.
+Six cosmetic palettes are available in the Locker through credits, levels or a complete Wisp Index.

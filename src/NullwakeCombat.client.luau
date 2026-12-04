@@ -45,6 +45,43 @@ player:GetAttributeChangedSignal("NW_DownedUntil"):Connect(update)
 update()
 
 local Debris = game:GetService("Debris")
+local palettes = {}
+for _, skin in ipairs(Config.BlasterSkins) do palettes[skin.id] = Color3.fromHex(string.format("%06X", skin.color)) end
+local defaultColor = Color3.fromRGB(111, 255, 222)
+local function weaponColor(operator)
+ return operator and palettes[operator:GetAttribute("NW_BlasterSkin")] or defaultColor
+end
+
+local weapons = {}
+local function hideWeapon(operator)
+ local model = weapons[operator]
+ if not model then return end
+ model.Parent = nil
+ weapons[operator] = nil
+end
+Players.PlayerRemoving:Connect(hideWeapon)
+game:GetService("RunService").RenderStepped:Connect(function()
+ for _, operator in ipairs(Players:GetPlayers()) do
+  local character = operator.Character
+  local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
+  if not hand or operator:GetAttribute("NW_Status") ~= "Expedition" then
+   hideWeapon(operator)
+  else
+   local model = weapons[operator]
+   if not model then
+    model = Instance.new("Part")
+    model.Name = "Null Blaster"
+    model.Size = Vector3.new(.45, .5, 1.4)
+    model.Anchored, model.CanCollide, model.CanTouch, model.CanQuery = true, false, false, false
+    model.Material = Enum.Material.Neon
+    model.Parent = character
+    weapons[operator] = model
+   end
+   model.Color = weaponColor(operator)
+   model.CFrame = hand.CFrame * CFrame.new(0, -.18, -.56)
+  end
+ end
+end)
 local overlay = Instance.new("ScreenGui")
 overlay.Name = "NullwakeBlaster"
 overlay.ResetOnSpawn = false
@@ -95,7 +132,7 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, or
  beam.CanTouch = false
  beam.CanQuery = false
  beam.Material = Enum.Material.Neon
- beam.Color = hit and Color3.fromRGB(255, 215, 120) or Color3.fromRGB(111, 255, 222)
+ beam.Color = weaponColor(shooter)
  beam.Size = Vector3.new(.23, .23, length)
  beam.CFrame = CFrame.lookAt((origin + impact) / 2, impact)
  beam.Parent = workspace

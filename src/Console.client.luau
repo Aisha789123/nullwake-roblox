@@ -202,6 +202,9 @@ end, .5, .5)
 local inventoryButton = button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
 local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
 local trainingButton = button(panel, "Start training", 181, function() remote:FireServer("Training") end)
+local skinIndex = 1
+local nextSkin = button(panel, "Next skin", 277, function() skinIndex = skinIndex % #Config.BlasterSkins + 1 end, 0, .5)
+local equipSkin = button(panel, "Equip skin", 277, function() remote:FireServer("SelectSkin", Config.BlasterSkins[skinIndex].id) end, .5, .5)
 local ion = button(panel, "Ion trail", 181, function() remote:FireServer("Ion") end, 0, .5)
 local ribbon = button(panel, "Glacier ribbon", 181, function() remote:FireServer("Ribbon") end, .5, .5)
 local scanButton = button(gui, "Scan loot", 0, function() remote:FireServer("Scan") end)
@@ -872,7 +875,16 @@ local function draw()
  showExhibit.Visible = nextExhibit.Visible and (attr(selectedExhibit[1]) or 0) > 0
  showExhibit.Text = attr("DisplayArtifact") == selectedExhibit[1] and "Displayed" or "Display favorite"
  guideButton.Visible = not training and not profileUnavailable
- ion.Visible=not profileUnavailable and not training and page=="Locker"
+ local lockerOpen = not profileUnavailable and not training and page=="Locker"
+ nextSkin.Visible, equipSkin.Visible = lockerOpen, lockerOpen
+ if lockerOpen then
+  local skin = Config.BlasterSkins[skinIndex]
+  local owned = attr("Skin_" .. skin.id)
+  nextSkin.Text = "Skin: " .. skin.name
+  equipSkin.Text = attr("BlasterSkin") == skin.id and "Equipped"
+   or (skin.cost and not owned and (skin.cost .. " credits") or (skin.level and ("Equip · Lv " .. skin.level) or (skin.index and "Equip · Index 20/20" or "Equip")))
+ end
+ ion.Visible=lockerOpen
  ribbon.Visible = ion.Visible
  local ribbonReady = (attr("xp") or 0) >= 200
  ribbon.Active = ribbonReady

@@ -8,6 +8,7 @@ function ProfileData.read(stored)
  local data = {owned = {}, collection = {}}
  local source = type(stored) == "table" and stored or {}
  data.wispProgress = WispProgress.read(source.wispProgress)
+ data.blasterSkin = type(source.blasterSkin) == "string" and source.blasterSkin or nil
  data.dailyToken = type(source.dailyToken) == "string" and source.dailyToken or nil
  for _, name in ipairs(STATS) do
   local value = source[name]
@@ -54,6 +55,13 @@ function ProfileData.apply(data, operation)
    data.dailyToken = operation.dailyToken
    data.xp += dailyBonus
   end
+ elseif operation.kind == "skinSelect" then
+  local asset = "skin:" .. operation.id
+  if operation.cost and not data.owned[asset] and data.credits >= operation.cost then
+   data.credits -= operation.cost
+   data.owned[asset] = true
+  end
+  if not operation.cost or data.owned[asset] then data.blasterSkin = operation.id end
  elseif operation.kind == "buy" and not data.owned[operation.item] and data.credits >= operation.cost then
   data.credits -= operation.cost
   data.owned[operation.item] = true

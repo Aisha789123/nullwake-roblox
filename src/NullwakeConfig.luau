@@ -1,5 +1,13 @@
 -- Tuning shared by the client and the expedition server.
 return table.freeze({
+ BlasterSkins = table.freeze({
+  {id="ember", name="Ember", color=0xFF815E, cost=10},
+  {id="mint", name="Mint Circuit", color=0x75FFB3, cost=60},
+  {id="amethyst", name="Amethyst", color=0xD18EFF, cost=120},
+  {id="frost", name="Frostline", color=0x8CDCFF, level=3},
+  {id="solar", name="Solar Flare", color=0xFFCE55, level=6},
+  {id="prism", name="Wisp Prism", color=0xFF90DE, index=true},
+ }),
  BlasterRange = 120,
  BlasterCooldown = .35,
  BlasterDamage = 25,

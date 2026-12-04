@@ -230,6 +230,10 @@ local function sendProfile(player)
  attr(player, "WispCollection", HttpService:JSONEncode(data.wispProgress.wisps))
  attr(player, "EquippedWisp", data.wispProgress.equippedWisp)
  local equipped = data.wispProgress.equippedWisp
+ attr(player, "BlasterSkin", data.blasterSkin)
+ for _, skin in ipairs(Config.BlasterSkins) do
+  attr(player, "Skin_" .. skin.id, data.owned["skin:" .. skin.id] == true)
+ end
  attr(player, "WispStars", HttpService:JSONEncode(data.wispProgress.stars))
  attr(player, "EquippedWispStars", equipped and data.wispProgress.stars[equipped] or 0)
  local best, score
@@ -1055,6 +1059,20 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
+ elseif action == "SelectSkin" and player:GetAttribute("NW_Status") == "Lobby" then
+  for _, skin in ipairs(Config.BlasterSkins) do
+   if skin.id == target then
+    local unlocked = skin.cost or (skin.level and 1 + math.floor(profile.xp / 100) >= skin.level)
+    if skin.index then
+     unlocked = true
+     for _, info in ipairs(Wisps.species) do
+      if not profile.wispProgress.wisps[info.id] and not profile.wispProgress.wisps[info.id .. ":shiny"] then unlocked = false; break end
+     end
+    end
+    if unlocked then Profiles.change(player, {kind = "skinSelect", id = skin.id, cost = skin.cost}); sendProfile(player) end
+    break
+   end
+  end
  elseif action == "FuseWisp" and player:GetAttribute("NW_Status") == "Lobby"
   and type(target) == "table" and type(target.id) == "string" and type(target.stars) == "number"
   and Wisps.describe(target.id) and (profile.wispProgress.wisps[target.id] or 0) >= 3 then
