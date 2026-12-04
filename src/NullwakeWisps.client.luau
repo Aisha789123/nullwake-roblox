@@ -75,7 +75,7 @@ end
 local function status()
  local state = player:GetAttribute("NW_Status")
  open.Visible = state == "Lobby"
- carried.Visible = state == "Expedition"
+ carried.Visible = false
  carried.Text = "WISPS  " .. (player:GetAttribute("NW_CarriedWisps") or 0)
  if not open.Visible then grid.Visible = false end
 end

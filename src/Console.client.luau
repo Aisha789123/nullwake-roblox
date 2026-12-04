@@ -5,6 +5,7 @@ local UserInputService=game:GetService("UserInputService")
 local TweenService=game:GetService("TweenService")
 local player=Players.LocalPlayer
 local state=ReplicatedStorage:WaitForChild("NullwakeState")
+local Config = require(ReplicatedStorage:WaitForChild("NullwakeConfig"))
 local remote=ReplicatedStorage:WaitForChild("NullwakeAction")
 local cyan=Color3.fromRGB(92,247,227)
 local white=Color3.fromRGB(229,239,248)
@@ -384,7 +385,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
     end
    end
   end
-  if mapName == "Meridian Array" and player:GetAttribute("NW_RepeaterChoice") ~= "Survey"
+  if Config.LegacyRepeaterEnabled and mapName == "Meridian Array" and player:GetAttribute("NW_RepeaterChoice") ~= "Survey"
    and (player:GetAttribute("NW_Cargo") or 0) > 0
    and (player:GetAttribute("NW_SignalProgress") or 0) < (player:GetAttribute("NW_SignalRequired") or 1) then
    local repeaters = map:FindFirstChild("Signal Stations")
@@ -429,7 +430,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
    local contractGate = state:GetAttribute("ContractGate")
    for _, gate in ipairs(gateFolder:GetChildren()) do
     if gate:IsA("BasePart") and gate:GetAttribute("ExtractionOpen") then
-     local isContract = gate.Name == contractGate
+     local isContract = Config.LegacyAmberContractsEnabled and gate.Name == contractGate
      wanted[gate] = {"EXTRACT  /  " .. gate.Name .. (isContract and "  ★" or ""), isContract and contractColor or cyan}
     end
    end
@@ -604,9 +605,9 @@ local function draw()
  scanButton.Active = scanWait == 0
  scanButton.Text = (attr("ScanUntil") or 0) > scanNow and "Scanning loot..."
   or (scanWait > 0 and ("Scan in " .. scanWait .. "s") or ("Scan loot" .. (UserInputService.KeyboardEnabled and " [Q]" or "")))
- contract.Visible=active
- signal.Visible = active
- hud.Size = UDim2.new(1, -24, 0, training and 129 or 153)
+ contract.Visible=active and Config.LegacyVaultTimingEnabled
+ signal.Visible = active and Config.LegacyRepeaterEnabled
+ hud.Size = UDim2.new(1, -24, 0, training and 129 or 108)
  exitTraining.Visible=training
  resultShade.Visible = showResult
  playBar.Visible = panel.Visible
@@ -784,6 +785,29 @@ local function draw()
  else
   signal.Text = meridian and "REPEATER  /  +25 ON EXTRACT OR 40s BUNKER SCAN"
    or string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
+ end
+ if active then
+  timer.Text = clock
+  inventory.Text = "CARGO  " .. (attr("Cargo") or 0) .. "    /    WISPS  " .. (attr("CarriedWisps") or 0)
+  if downedUntil then
+   alert.Text = "Stay still. A teammate can revive you."
+  elseif closingNotice then
+   alert.Text = closingNotice
+  elseif hazardText ~= "" then
+   alert.Text = hazardText
+  elseif weatherName == "Active" and snowMap then
+   alert.Text = attr("SnowSheltered") and "In shelter. Wait or cross." or "Whiteout. Find cover."
+  elseif (attr("CarriedWisps") or 0) > 0 then
+   alert.Text = "Extract to keep your Wisp."
+  elseif vaultOpen then
+   alert.Text = "Open vault. Grab a Core or extract."
+  elseif (attr("Cargo") or 0) == 0 then
+   alert.Text = routeHint or "Grab loot."
+  elseif gates then
+   alert.Text = "Extract or sync the relays."
+  else
+   alert.Text = "Sync the relays to open the vault."
+  end
  end
  if pendingRequest and os.clock() >= pendingUntil then
   pendingRequest = nil

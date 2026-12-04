@@ -282,7 +282,7 @@ local function finish(player,reason,gateName)
  clearSnowSlow(player)
  attr(player, "SnowSheltered", nil)
  active[player]=nil
- local contractCompleted = reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
+ local contractCompleted = Config.LegacyAmberContractsEnabled and reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
  if contractCompleted then score += CONTRACT_BONUS end
  local signalChallenge = signalChallenges[run.teamId]
@@ -845,7 +845,7 @@ end
 
 for _, map in ipairs(maps) do
  installSalvage(map)
- installRepeaters(map)
+ if Config.LegacyRepeaterEnabled then installRepeaters(map) end
  installRelays(map)
  installGates(map)
 end
@@ -1046,10 +1046,10 @@ local function begin(teams)
  local startedAt = now()
  startThreats(startedAt)
  local meridian = activeMap == maps[1]
- deadline = startedAt + (meridian and 180 or 360)
+ deadline = startedAt + Config.RoundDuration
  vaultOpen = false
- vaultReadyAt = meridian and startedAt + 72 or 0
- vaultFailsafeAt = meridian and startedAt + 96 or 0
+ vaultReadyAt = Config.LegacyVaultTimingEnabled and meridian and startedAt + 72 or 0
+ vaultFailsafeAt = Config.LegacyVaultTimingEnabled and meridian and startedAt + 96 or 0
  if meridian then
   vaultText.Text = "REACTOR VAULT   /   FLUX COMPASS +90"
   for _, light in ipairs(vaultLights) do light.Color = Color3.fromRGB(255, 197, 89) end
@@ -1057,7 +1057,7 @@ local function begin(teams)
  local unstable = random:NextInteger(1, 2) == 1
  conditionName = unstable and activeMap.wideCondition or "EARLY EXTRACTION"
  pulseWidth = unstable and activeMap.wideWidth or activeMap.normalWidth
- gateOpensAt = startedAt + (meridian and 22 or (unstable and 60 or 45))
+ gateOpensAt = startedAt + Config.GateWarmup
  weatherAt = startedAt + random:NextInteger(72, 98)
  weatherEnds = weatherAt + (activeMap.name == "Glacier Relay" and 24 or 18)
  weatherPhase = ""
@@ -1294,7 +1294,7 @@ while task.wait(.25) do
   else
    updateWeather(t)
    updateThreats(t)
-   if activeMap == maps[1] and not vaultOpen
+   if Config.LegacyVaultTimingEnabled and activeMap == maps[1] and not vaultOpen
     and ((relayCount == #relays and t >= vaultReadyAt) or t >= vaultFailsafeAt) then
     openVault()
    end
