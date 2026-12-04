@@ -370,12 +370,26 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  end
  local character = player.Character
  local root = character and character:FindFirstChild("HumanoidRootPart")
+ local starter
+ if active and root and mapName == "Meridian Array" and (player:GetAttribute("NW_Cargo") or 0) == 0 then
+  local salvage = world:FindFirstChild("Salvage")
+  local nearest = 35
+  for _, item in ipairs(salvage and salvage:GetChildren() or {}) do
+   if item:IsA("BasePart") and item:GetAttribute("DropCache") and item.Transparency < 1 then
+    local distance = (item.Position - root.Position).Magnitude
+    if distance < nearest then
+     starter, nearest = item, distance
+    end
+   end
+  end
+  if starter then wanted[starter] = {"FIRST SALVAGE  /  RECOVER", cyan} end
+ end
  local best, bestDistance, bestPriority
  for target in pairs(wanted) do
   waypoint(target)
   if root then
    local isGate = target:GetAttribute("ExtractionOpen") == true
-   local priority = isGate == preferExtraction and 0 or 1
+   local priority = target == starter and -1 or (isGate == preferExtraction and 0 or 1)
    local distance = (root.Position - target.Position).Magnitude
    if not best or priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
     best, bestDistance, bestPriority = target, distance, priority
@@ -541,9 +555,9 @@ local function draw()
   summary.Text = success and "Extraction complete" or outcome
   summary.TextColor3 = (success or trainingComplete) and cyan or Color3.fromRGB(255, 171, 120)
   cargoResult.Text = trainingComplete and "Practice route complete." or string.format(
-   "%d cargo %s  ·  %d artifact%s %s", cargo, success and "secured" or "unbanked",
+   "%d cargo %s  ·  %d artifact%s %s", cargo, success and "secured" or "lost",
    attr("ResultArtifactCount") or 0, (attr("ResultArtifactCount") or 0) == 1 and "" or "s",
-   success and "secured" or "unbanked")
+   success and "secured" or "lost")
   local artifacts = {}
   for _, artifact in ipairs(resultArtifacts) do
    local count = attr("Result_" .. artifact[1]) or 0
@@ -551,6 +565,10 @@ local function draw()
   end
   artifactResult.Text = trainingComplete and "Recover a sample and use the extraction control." or
    (#artifacts > 0 and table.concat(artifacts, "  ·  ") or "No artifacts recovered.")
+  if not success and not trainingComplete then
+   artifactResult.Text = #artifacts > 0 and ("Lost: " .. table.concat(artifacts, "  ·  "))
+    or "Only cargo extracted through an open gate is kept."
+  end
   earnings.Text = trainingComplete and "" or string.format("+%d credits   ·   +%d XP", score, score * 2 + (attr("DailyBonus") or 0))
   local notes = {}
   if not trainingComplete then
@@ -613,10 +631,12 @@ local function draw()
    else
     objective = "Vault empty. Recover field salvage, calibrate repeaters, or extract."
    end
+  elseif (attr("Cargo") or 0) == 0 then
+   objective = "Find a crystal and hold Recover to pick it up."
   elseif not gates then
-   objective = "Take nearby salvage or follow gold to the vault."
+   objective = "Cargo only counts after Extract. Watch the gate timer."
   else
-   objective = "Bank now for safety or stay to contest the vault."
+   objective = "Hold Extract at an open gate, or follow gold to the vault."
   end
  elseif firstTip then
   objective = "First expedition: follow the orange markers and hold Synchronize at a relay."
