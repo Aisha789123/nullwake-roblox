@@ -133,6 +133,19 @@ local function announce(message, rarity, playSound)
  if playSound then chime.PlaybackSpeed = rarity >= 5 and .8 or 1.12; chime:Play() end
  task.delay(rarity >= 5 and 4 or 2.8, function() if id == noticeId then notice.Visible = false end end)
 end
+local seenLoginHatch
+local function showLoginHatch()
+ local key = player:GetAttribute("NW_LoginWispHatch")
+ if not key or key == seenLoginHatch or player:GetAttribute("NW_Status") ~= "Lobby" then return end
+ local info, shiny = Wisps.describe(key)
+ if not info then return end
+ seenLoginHatch = key
+ announce("DAY 7 HATCH  /  " .. (shiny and "Shiny " or "") .. info.name .. "  ·  " .. Wisps.rarityNames[info.rarity], info.rarity, true)
+end
+player:GetAttributeChangedSignal("NW_LoginWispHatch"):Connect(showLoginHatch)
+player:GetAttributeChangedSignal("NW_Status"):Connect(showLoginHatch)
+showLoginHatch()
+
 Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, first, second)
  if kind == "WispCore" then
   announce("WISP CORE  /  EXTRACT TO KEEP", 3, false)

@@ -368,8 +368,17 @@ local function loadProfile(player)
   local data = Profiles.get(player)
   local today = utcDay()
   if today > data.wispProgress.loginDay then
-   Profiles.change(player, {kind = "wispLogin", day = today, rareCoreWisp = Wisps.roll(random, 3)})
-   task.spawn(Profiles.save, player)
+   local key = Wisps.roll(random, 3)
+   local upcoming = today == data.wispProgress.loginDay + 1 and data.wispProgress.streak % Config.LoginCycle + 1 or 1
+   local changed, _, token = Profiles.change(player, {kind = "wispLogin", day = today, rareCoreWisp = key})
+   task.spawn(function()
+    if not changed or not Profiles.save(player) or not player.Parent then return end
+    local saved = Profiles.get(player)
+    if upcoming == Config.LoginCycle and saved and saved.wispProgress.loginRewardToken == token then
+     attr(player, "LoginWispHatch", key)
+    end
+    sendProfile(player)
+   end)
   end
   sendProfile(player)
  end

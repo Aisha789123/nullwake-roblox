@@ -25,6 +25,7 @@ function Progress.read(source)
  end
  data.loginDay = count(source.loginDay)
  data.streak = count(source.streak)
+ data.loginRewardToken = type(source.loginRewardToken) == "string" and source.loginRewardToken or nil
  return data
 end
 
@@ -34,6 +35,7 @@ function Progress.apply(data, operation)
  if operation.kind == "wispLogin" and operation.day > data.loginDay then
   data.streak = operation.day == data.loginDay + 1 and data.streak % Config.LoginCycle + 1 or 1
   data.loginDay = operation.day
+  data.loginRewardToken = operation.dailyToken
   reward = data.streak * Config.LoginCreditsPerDay
   rareCore = data.streak == Config.LoginCycle
   if rareCore then

@@ -83,3 +83,4 @@ Added 20 original collectible Wisps, drone and guaranteed vault Cores, extractio
 Simplified both maps to three-minute rounds, a thirty-second gate warmup, relay-only vault opening and a compact expedition HUD.
 Added three daily goals, a login streak, and a guaranteed Rare-or-better Wisp reward on day seven.
 Added three first-expedition tips, a hit marker and a lobby motif. Drone shots now stay aimed at the warned position so players can evade.
+Day seven now reveals the login Wisp in the lobby after the reward is saved.
