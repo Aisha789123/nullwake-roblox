@@ -48,7 +48,7 @@ player:GetAttributeChangedSignal("NW_Status"):Connect(update)
 player:GetAttributeChangedSignal("NW_DownedUntil"):Connect(update)
 update()
 
-local Debris = game:GetService("Debris")
+local spareShotBeams = {}
 local palettes = {}
 for _, skin in ipairs(Config.BlasterSkins) do palettes[skin.id] = Color3.fromHex(string.format("%06X", skin.color)) end
 local defaultColor = Color3.fromRGB(111, 255, 222)
@@ -130,7 +130,7 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, or
  if kind ~= "Blaster" then return end
  local length = (impact - origin).Magnitude
  if length < .01 then return end
- local beam = Instance.new("Part")
+ local beam = table.remove(spareShotBeams) or Instance.new("Part")
  beam.Name = hit and "Null Blaster Hit" or "Null Blaster Beam"
  beam.Anchored = true
  beam.CanCollide = false
@@ -141,7 +141,10 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, or
  beam.Size = Vector3.new(.23, .23, length)
  beam.CFrame = CFrame.lookAt((origin + impact) / 2, impact)
  beam.Parent = workspace
- Debris:AddItem(beam, .19)
+ task.delay(.19, function()
+  beam.Parent = nil
+  if #spareShotBeams < 12 then table.insert(spareShotBeams, beam) end
+ end)
  if shooter == player then
   sound.PlaybackSpeed = hit and Config.BlasterHitPitch or Config.BlasterShotPitch
   sound:Play()

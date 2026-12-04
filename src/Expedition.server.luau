@@ -585,10 +585,12 @@ local function applyHazardDamage(player, humanoid, damage)
 end
 
 local threats, threatFolder, nextReinforcement
+local spareDroneBeams = {}
 local function droneLine(from, to, warning)
  local distance = (to - from).Magnitude
  if distance < .05 or not threatFolder then return end
- local beam = Instance.new("Part")
+ local owner = threatFolder
+ local beam = table.remove(spareDroneBeams) or Instance.new("Part")
  beam.Name = warning and "Drone warning" or "Drone laser"
  beam.Anchored, beam.CanCollide, beam.CanQuery, beam.CanTouch = true, false, false, false
  beam.Material = Enum.Material.Neon
@@ -596,8 +598,14 @@ local function droneLine(from, to, warning)
  local width = warning and .11 or .35
  beam.Size = Vector3.new(width, width, distance)
  beam.CFrame = CFrame.lookAt((from + to) / 2, to)
- beam.Parent = threatFolder
- game:GetService("Debris"):AddItem(beam, warning and Config.DroneWarningTime or .14)
+ beam.Transparency = 0
+ beam.Parent = owner
+ task.delay(warning and Config.DroneWarningTime or .14, function()
+  if threatFolder ~= owner then return end
+  beam.Name = "Idle drone beam"
+  beam.Transparency = 1
+  table.insert(spareDroneBeams, beam)
+ end)
 end
 
 local function droneDrop(shooter, origin, cargo, minimumRarity)
@@ -1355,6 +1363,7 @@ local function endRound()
  state:SetAttribute("Greed", 1)
  if threatFolder then threatFolder.Parent = nil end
  threatFolder, threats = nil, nil
+ table.clear(spareDroneBeams)
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)
  if drone then drone:destroy() drone = nil end
