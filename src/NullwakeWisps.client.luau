@@ -25,6 +25,26 @@ local function label(class, name, size, pos, parent)
  return item
 end
 
+local Config = require(Storage:WaitForChild("NullwakeConfig"))
+local dailyButton = label("TextButton", "Daily", UDim2.fromOffset(93, 42), UDim2.new(1, -105, 0, 60), gui)
+local dailyPanel = label("TextLabel", "", UDim2.new(.75, 0, 0, 164), UDim2.fromScale(.5, .47), gui)
+dailyPanel.Name = "DailyGoals"
+dailyPanel.AnchorPoint = Vector2.new(.5, .5)
+dailyPanel.Visible = false
+local function drawDaily()
+ local valid, counts = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("NW_WispDaily") or "{}")
+ if not valid then counts = {} end
+ local lines = {"LOGIN STREAK  " .. (player:GetAttribute("NW_WispLoginStreak") or 0) .. " / " .. Config.LoginCycle}
+ for _, item in ipairs({{"drones", "Destroy drones"}, {"extracts", "Extract"}, {"rareWisps", "Extract a Rare or better Wisp"}}) do
+  local goal = Config.DailyGoals[item[1]]
+  local done = counts[item[1]] or 0
+  table.insert(lines, string.format("%s  %d/%d  ·  %s", item[2], done, goal.target,
+   done >= goal.target and "Paid" or ("+" .. goal.credits .. " credits")))
+ end
+ table.insert(lines, "Day 7: Rare or better Wisp")
+ dailyPanel.Text = table.concat(lines, "\n")
+end
+
 local open = label("TextButton", "Wisps", UDim2.fromOffset(93, 42), UDim2.new(1, -105, 0, 12), gui)
 local carried = label("TextLabel", "WISPS  0", UDim2.fromOffset(93, 32), UDim2.new(1, -105, 0, 12), gui)
 local grid = Instance.new("ScrollingFrame")
@@ -77,9 +97,25 @@ local function status()
  open.Visible = state == "Lobby"
  carried.Visible = false
  carried.Text = "WISPS  " .. (player:GetAttribute("NW_CarriedWisps") or 0)
- if not open.Visible then grid.Visible = false end
+ dailyButton.Visible = open.Visible
+ if not open.Visible then
+  grid.Visible = false
+  dailyPanel.Visible = false
+ end
 end
-open.Activated:Connect(function() grid.Visible = not grid.Visible; if grid.Visible then redraw() end end)
+open.Activated:Connect(function()
+ dailyPanel.Visible = false
+ grid.Visible = not grid.Visible
+ if grid.Visible then redraw() end
+end)
+dailyButton.Activated:Connect(function()
+ grid.Visible = false
+ dailyPanel.Visible = not dailyPanel.Visible
+ if dailyPanel.Visible then drawDaily() end
+end)
+for _, attr in ipairs({"NW_WispDaily", "NW_WispLoginStreak"}) do
+ player:GetAttributeChangedSignal(attr):Connect(function() if dailyPanel.Visible then drawDaily() end end)
+end
 for _, attr in ipairs({"NW_WispCollection", "NW_EquippedWisp"}) do
  player:GetAttributeChangedSignal(attr):Connect(function() if grid.Visible then redraw() end end)
 end

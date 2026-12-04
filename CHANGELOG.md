@@ -81,3 +81,4 @@ Added server-validated Null Blaster shots and an expedition dash.
 Added Scout Drones and a Vault Warden to both maps, with timed reinforcements, laser warnings and recoverable cargo.
 Added 20 original collectible Wisps, drone and guaranteed vault Cores, extraction hatches and lobby followers.
 Simplified both maps to three-minute rounds, a thirty-second gate warmup, relay-only vault opening and a compact expedition HUD.
+Added three daily goals, a login streak, and a guaranteed Rare-or-better Wisp reward on day seven.

@@ -214,6 +214,10 @@ local function publish()
   attr(member, "QueueCountdown", ready[member] == true)
  end
 end
+local function utcDay()
+ return math.floor(os.time() / 86400)
+end
+
 local function sendProfile(player)
  local data=Profiles.get(player)
  if not data then return end
@@ -225,6 +229,9 @@ local function sendProfile(player)
  attr(player, "contracts", data.contracts)
  attr(player, "WispCollection", HttpService:JSONEncode(data.wispProgress.wisps))
  attr(player, "EquippedWisp", data.wispProgress.equippedWisp)
+ local progress = data.wispProgress
+ attr(player, "WispLoginStreak", progress.streak)
+ attr(player, "WispDaily", HttpService:JSONEncode(progress.daily.day == utcDay() and progress.daily.counts or {}))
 end
 local function trail(player)
  local character=player.Character
@@ -291,9 +298,15 @@ local function finish(player,reason,gateName)
  score += signalBonus
  local credited, dailyBonus, receipt = true, 0, nil
  if reason == "Extracted" then
+  local rareWisps = 0
+  for key, quantity in pairs(run.wisps) do
+   local species = Wisps.describe(key)
+   if species and species.rarity >= 3 then rareWisps += quantity end
+  end
   credited, dailyBonus, receipt = Profiles.change(player, {
    kind = "bank", score = score, artifacts = run.artifacts, collection = run.collection,
-   wisps = run.wisps, contract = contractCompleted, day = math.floor(os.time() / 86400),
+   wisps = run.wisps, wispGoals = {extracts = 1, rareWisps = rareWisps},
+   contract = contractCompleted, day = utcDay(),
   })
   recentBank[player] = receipt
  end
@@ -351,7 +364,15 @@ local function loadProfile(player)
  attr(player, "Status", "Loading")
  local loaded = Profiles.load(player)
  if not player.Parent then return end
- if loaded then sendProfile(player) end
+ if loaded then
+  local data = Profiles.get(player)
+  local today = utcDay()
+  if today > data.wispProgress.loginDay then
+   Profiles.change(player, {kind = "wispLogin", day = today, rareCoreWisp = Wisps.roll(random, 3)})
+   task.spawn(Profiles.save, player)
+  end
+  sendProfile(player)
+ end
  attr(player, "Status", loaded and "Lobby" or "Profile unavailable")
 end
 
@@ -544,7 +565,11 @@ local function droneLine(from, to, warning)
  game:GetService("Debris"):AddItem(beam, warning and Config.DroneWarningTime or .14)
 end
 
-local function droneDrop(_, origin, cargo, minimumRarity)
+local function droneDrop(shooter, origin, cargo, minimumRarity)
+ if shooter then
+  Profiles.change(shooter, {kind = "wispBank", day = utcDay(), wisps = {}, progress = {drones = 1}})
+  sendProfile(shooter)
+ end
  local pickup = Instance.new("Part")
  pickup.Name = minimumRarity and "Wisp Core" or "Drone salvage"
  pickup.Anchored, pickup.CanCollide, pickup.CanTouch = true, false, false
