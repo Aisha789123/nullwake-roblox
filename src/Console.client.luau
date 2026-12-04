@@ -360,12 +360,24 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
     end
    end
   end
-  if mapName == "Meridian Array" and (player:GetAttribute("NW_Cargo") or 0) > 0
+  if mapName == "Meridian Array" and player:GetAttribute("NW_RepeaterChoice") ~= "Survey"
+   and (player:GetAttribute("NW_Cargo") or 0) > 0
    and (player:GetAttribute("NW_SignalProgress") or 0) < (player:GetAttribute("NW_SignalRequired") or 1) then
    local repeaters = map:FindFirstChild("Signal Stations")
    for _, station in ipairs(repeaters and repeaters:GetChildren() or {}) do
     local console = station:FindFirstChild("Console")
-    if console then wanted[console] = {"CALIBRATE REPEATER  /  +" .. (state:GetAttribute("SignalReward") or 25), violet} end
+    if console then
+     local credits = player:GetAttribute("NW_RepeaterChoice") == "Credits"
+     wanted[console] = {credits and "FINISH CREDIT CALIBRATION" or "REPEATER / CREDITS OR SCAN", violet, 2}
+    end
+   end
+  end
+  if mapName == "Meridian Array" and (player:GetAttribute("NW_SurveyUntil") or 0) > workspace:GetServerTimeNow() then
+   local bunker = world:FindFirstChild("Survey Bunker")
+   for _, item in ipairs(bunker and bunker:GetChildren() or {}) do
+    if item:IsA("BasePart") and item:GetAttribute("CacheSalvage") and item.Transparency < 1 then
+     wanted[item] = {"SURVEY BUNKER / AMBER +18", contractColor, -2}
+    end
    end
   end
   if gatesOpen and gateFolder then
@@ -402,7 +414,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   if root then
    local isGate = target:GetAttribute("ExtractionOpen") == true
    local priority = target == starter and -1 or (isGate == preferExtraction and 0 or 1)
-   if string.find(wanted[target][1], "CALIBRATE REPEATER", 1, true) then priority = 2 end
+   priority = wanted[target][3] or priority
    local distance = (root.Position - target.Position).Magnitude
    if not best or priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
     best, bestDistance, bestPriority = target, distance, priority
@@ -425,7 +437,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   table.sort(hits, function(left, right) return left.distance < right.distance end)
   for index = 1, math.min(5, #hits) do
    local hit = hits[index]
-   wanted[hit.item] = {string.format("SALVAGE · %d st", math.floor(hit.distance + .5)), cyan}
+   wanted[hit.item] = wanted[hit.item] or {string.format("SALVAGE · %d st", math.floor(hit.distance + .5)), cyan}
    waypoint(hit.item)
   end
  end
@@ -691,6 +703,15 @@ local function draw()
  end
  local signalProgress = attr("SignalProgress") or 0
  local signalRequired = attr("SignalRequired") or 1
+ local repeaterChoice = attr("RepeaterChoice")
+ local repeaters = world:FindFirstChild("Signal Stations")
+ for _, station in ipairs(repeaters and repeaters:GetChildren() or {}) do
+  local console = station:FindFirstChild("Console")
+  local credits = console and console:FindFirstChild("CreditChoice")
+  local survey = console and console:FindFirstChild("SurveyChoice")
+  if credits then credits.Enabled = active and meridian and repeaterChoice ~= "Survey" and signalProgress < signalRequired end
+  if survey then survey.Enabled = active and meridian and not repeaterChoice end
+ end
  local signalExpires = attr("SignalExpires")
  if closingNotice then
   signal.Text = closingNotice
@@ -704,14 +725,17 @@ local function draw()
   else
    signal.Text = string.format("GRID OUTAGE  %ds  /  FOLLOW THE ROUTE LIGHTS", timeLeft)
   end
+ elseif meridian and attr("RepeaterChoice") == "Survey" then
+  local remaining = math.ceil((attr("SurveyUntil") or 0) - workspace:GetServerTimeNow())
+  signal.Text = remaining > 0 and string.format("BUNKER ROUTE  %ds  /  RECOVER AMBER", remaining)
+   or "SURVEY USED  /  EXTRACT TO KEEP AMBER"
  elseif signalProgress == signalRequired then
   signal.Text = string.format("REPEATERS CALIBRATED  /  +%d IF EXTRACTED", state:GetAttribute("SignalReward") or 15)
  elseif signalExpires then
   signal.Text = string.format("REPEATERS  %d/%d  /  %ds TO SYNC", signalProgress, signalRequired,
    math.max(0, math.ceil(signalExpires - workspace:GetServerTimeNow())))
  else
-  signal.Text = meridian and string.format("OPTIONAL  /  CALIBRATE %d/%d  /  +%d IF EXTRACTED",
-   signalProgress, signalRequired, state:GetAttribute("SignalReward") or 25)
+  signal.Text = meridian and "REPEATER  /  +25 ON EXTRACT OR 40s BUNKER SCAN"
    or string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
  end
  if pendingRequest and os.clock() >= pendingUntil then

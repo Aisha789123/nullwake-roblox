@@ -109,3 +109,6 @@ In normal Solo, walked to Meridian's vault, confirmed all three name/value marke
 
 ### Glacier first salvage
 Replayed from a fresh Meridian extraction into Glacier. The shared first-salvage marker still worked on Meridian. Glacier began with empty cargo and marked the first crystal off to the left. Walked to it and recovered 18 amber cargo. The starter marker cleared and North Gate banked all 18 at normal round timing. Verified the opening instruction and standby gate in a Studio MCP capture.
+
+### Meridian repeater choice
+Normal Solo from the lobby on both branches. Survey at West Repeater showed two bunker markers. A second choice was rejected, the scan expired, and 26 cargo banked without the repeater credit bonus. To address the stale prompt, added local visibility gating. A new Solo used Choose credits, verified both prompts disappeared, waited for the vault, recovered Flux Compass and saw two other relics remain. North Gate banked 98 cargo with the additional 25-credit repeater bonus. The result replay request reached a clean Glacier round with no carried survey, choice, cargo or banked reward. An initial assertion sampled before the replay entered Expedition; the deferred observation passed.

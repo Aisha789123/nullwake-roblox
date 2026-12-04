@@ -291,6 +291,8 @@ local function finish(player,reason,gateName)
  end
  attr(player, "DailyBonus", dailyBonus or 0)
  attr(player, "ScanUntil", nil)
+ attr(player, "RepeaterChoice", nil)
+ attr(player, "SurveyUntil", nil)
  attr(player, "ScanReadyAt", nil)
  sendProfile(player)
  attr(player,"Status","Lobby")
@@ -573,6 +575,8 @@ local function publishSignal(teamId, challenge)
    attr(player, "SignalProgress", challenge.count)
    attr(player, "SignalRequired", challenge.required)
    attr(player, "SignalExpires", challenge.expiration)
+   attr(player, "RepeaterChoice", challenge.choice)
+   attr(player, "SurveyUntil", challenge.surveyUntil)
   end
  end
 end
@@ -582,7 +586,7 @@ local function installRepeaters(map)
  local interaction = prompt(station.Console, "Calibrate", 1.2, function(player)
   local teamId = active[player].teamId
   local challenge = signalChallenges[teamId]
-  if challenge.completed then return end
+  if challenge.completed or challenge.choice == "Survey" then return end
   local timestamp = now()
   if challenge.expiration and timestamp >= challenge.expiration then
    challenge.operators = {}
@@ -591,6 +595,7 @@ local function installRepeaters(map)
    challenge.expiration = nil
   end
   if challenge.operators[player] or challenge.stations[station] then return end
+  if map == maps[1] then challenge.choice = "Credits" end
   challenge.operators[player] = true
   challenge.stations[station] = true
   challenge.count += 1
@@ -602,7 +607,23 @@ local function installRepeaters(map)
   end
   publishSignal(teamId, challenge)
   end, nil, map)
-  interaction.ObjectText = station.Name
+  interaction.ObjectText = map == maps[1] and "+25 credits if extracted" or station.Name
+  if map == maps[1] then
+   interaction.Name = "CreditChoice"
+   interaction.ActionText = "Choose credits"
+   local survey = prompt(station.Console, "Reveal bunker route", 1.2, function(player)
+    local teamId = active[player].teamId
+    local challenge = signalChallenges[teamId]
+    if challenge.choice then return end
+    challenge.choice = "Survey"
+    challenge.surveyUntil = now() + 40
+    publishSignal(teamId, challenge)
+   end, nil, map)
+   survey.Name = "SurveyChoice"
+   survey.ObjectText = "Survey Bunker · 40s scan"
+   survey.KeyboardKeyCode = Enum.KeyCode.F
+   survey.GamepadKeyCode = Enum.KeyCode.ButtonX
+  end
  end
 end
 
@@ -997,6 +1018,8 @@ local function begin(teams)
     attr(player, "SignalProgress", 0)
     attr(player, "SignalRequired", signalChallenges[nextTeamId].required)
     attr(player, "SignalExpires", nil)
+    attr(player, "RepeaterChoice", nil)
+    attr(player, "SurveyUntil", nil)
     local profile = Profiles.get(player)
     attr(player, "FirstExpedition", not joinedExpedition[player] and profile.extracts == 0)
     joinedExpedition[player] = true
