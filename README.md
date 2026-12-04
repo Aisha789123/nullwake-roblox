@@ -1,37 +1,29 @@
 # Nullwake: Extraction
 
-**Project owner:** Aisha Ismail Farid  
-**Status:** Playable local development build
+Roblox PvE extraction for Solo, Duo and Squad. Fight drones, collect Wisps and decide how long the haul is worth risking.
 
-Enter. Discover. Survive. Escape.
+![Nullwake: Extraction cover](branding/BlasterWispThumbnail.png)
 
-Nullwake is a Roblox survival and extraction game. Meridian Array is a six-minute expedition for one or more players on the same server. Recover contested salvage, synchronize three relays to unlock the artifact vault, and decide whether to take the safer route to either open gate or chase the survey bonus at the designated gate.
+## First expedition
 
-![Survey Bunker and expedition HUD](screenshots/survey-bunker.jpg)
+1. Open `Nullwake.rbxl` in Studio and enter Play. Choose **Play Solo** in the lobby.
+2. Follow **FIRST SALVAGE**, or press **Q** to scan. Hold the displayed **Recover** prompt near loot. **Fire** with the mouse, touch button or right trigger. **Dash** forward with Shift, the touch button or B.
+3. Stay for the relay vault and its guaranteed Rare-or-better Wisp Core, or extract when the gates open after 30 seconds. Greed increases the value of cargo you bring back. Overload arrives after two minutes.
+4. Hold **Extract** at an open gate. The result names secured or lost loot. Select **Queue again** to return on the other map.
 
-## Play in Studio
+Both expeditions last three minutes. The Meridian reactor and the Glacier whiteout create different routes through the same core loop. **Guide** offers optional practice.
 
-Open `Nullwake.rbxl` and press F5. Choose **Queue expedition** or use the staging portal. On keyboard, hold E at crystals, relays, artifacts and extraction controls. For local multiplayer, use **Test → Server & Clients** and queue from each client. The lobby profile, locker, and artifact inventory show the current session's progression.
+## Lobby
 
-Studio uses in-memory progression. Player profiles in a live experience are intended to use Roblox DataStore. The cloud path requires private test validation.
+- **Wisps** lets you equip a follower or fuse copies. The **Wisp Index** shows 20 discoverable species and tracks Shiny variants. The **Hall of Wisps** showcases the rarest finds in the server.
+- **Locker** offers six cosmetic blaster skins earned with credits, levels or a complete Index.
+- **Daily** displays three rotating-day goals and the seven-day login streak. **Party** groups friends before the leader enters Duo or Squad.
 
-## Project layout
+## Project files
 
-- `Nullwake.rbxl` contains the playable Studio build.
-- `src/` contains the Luau runtime and editable world construction scripts.
-- `branding/` contains original artwork and its source.
-- `backups/` preserves earlier playable builds and the original Place1.
-- `screenshots/` contains Studio captures.
+- `src/` contains the Luau runtime and world scripts. `NullwakeConfig` contains the main tuning values.
+- `branding/` contains original artwork. `render_blaster_wisp.py` reproduces the new exports.
+- `TESTING.md` records verified behavior. `ASSET_CREDITS.md` lists reused sound assets.
+- `backups/` preserves older playable builds.
 
-The project uses Roblox Studio, Luau, and Git. See [Game Design](GAME_DESIGN.md), [Architecture](ARCHITECTURE.md), [Test Record](TESTING.md), and [Development Plan](DEVELOPMENT_PLAN.md). The roadmap includes party modes, cross-server matchmaking, training, audio and wider device testing.
-
-## Training deck
-
-In the lobby, click **Guide → Start training**. Recover the practice sample, then use the extraction terminal. Choose **Return to lobby** to leave early. Training carries no progression rewards.
-
-## Multiplayer queues
-Select **Mode** to cycle through Solo, Duo and Squad. Open **Party** to invite another operator in your server. The party leader queues the group. Duo and Squad matchmaking fill open spots with available operators from the same server.
-
-The cyan Crew Dispatch area points players to the mode and party controls. The amber Field Training area points players to the guide and practice deck.
-
-Expeditions rotate between Meridian Array and Glacier Relay. The lobby displays the current destination.
+See [Game Design](GAME_DESIGN.md), [Architecture](ARCHITECTURE.md) and [Changelog](CHANGELOG.md).

@@ -1,30 +1,32 @@
-# Nullwake: Extraction
-Enter. Discover. Survive. Escape.
+# Nullwake: Extraction — current design
 
-## Audience and research
-Roblox Charts featured survival, simulation, sports and action experiences, including 99 Nights in the Forest, Grow a Garden and Blade Ball. The design inference is to pair readable survival pressure with repeatable collection goals and short competition cycles. The original hook is a shared vault relay that creates a reason to cooperate, while limited salvage and individual banking preserve competition.
-https://www.roblox.com/charts?nl=true&nu=true
+## Player promise
 
-Riftbound is already used by Riot Games for its card game. Nullwake: Extraction is the replacement working title.
-https://riftbound.leagueoflegends.com/en-us/news/rules-and-releases/gameplay-guide-core-rules/
+Get in, make a find and get out. Everyone handles their own haul. Surviving a longer round improves the reward but gives drones more time to take it away.
 
-## First world
-The Meridian Array is an abandoned ring of research buildings around a damaged reactor. Route landmarks are the cyan North Gate, violet South Gate, and amber reactor vault. Briefings take place aboard a separate staging deck. Buildings have open entrances and cover against reactor pulses.
+## Expedition
 
-## Rules
-Queue from the staging deck. A 12-second countdown admits everyone queued in the current server. Each expedition lasts six minutes. Crystal stock is shared. Three relay terminals unlock a shared artifact vault. Gates open after 60 seconds. Extract to bank salvage, XP and credits. Dying or timing out loses unbanked cargo. Gate placement creates a return-route decision. Random pulse events warn before damaging players in the exposed central yard. The score is the banked cargo value.
+Each map runs for 180 seconds. Both gates open after 30 seconds. One closes with 30 seconds left; the HUD directs players to the remaining gate. The Greed multiplier increases from ×1.00 to ×1.50 over the round and applies to cargo only on completed extraction. At 120 seconds, red Overload lighting and an alarm announce faster reinforcements. The drone cap is eight.
 
-## Progression
-Banked score earns credits and XP. Each 100 XP grants a level. Cosmetics are earned with credits. Multiplayer scoring is individual, while relays are shared. The first release target is public-server co-op competition, with parties, premade modes and rankings subject to later validation.
+- **Meridian Array** has exposed reactor approaches, pulses, a possible grid outage and the original Null Drone.
+- **Glacier Relay** has enclosed research shelters, a short exposed approach to the vault and slower travel outside cover during its whiteout.
 
-## Meridian Array survey update
-Six lab crystals per round are rare amber samples. Two more can be found in the Survey Bunker on the east perimeter. Cyan samples are worth 8 cargo and amber samples 18. The relay vault contains three named artifacts worth 35, 40 and 45. The optional survey contract adds 20 cargo at the designated gate when at least two amber samples are banked. Each run rolls either a wider reactor pulse or an early extraction window.
+Three synchronized relays open the vault, which contains relics and a guaranteed Rare-or-better Wisp Core. Regular field salvage and drone drops allow an early exit. A longer route can combine several drops and the vault.
 
-## Party modes
-Solo, Duo and Squad queue separately on the current server. Parties stay together, and remaining team slots can be filled with other queue entries. Team sizes are one, two and four. Waiting players retain their queue position while another expedition is active. Salvage and extraction rewards still belong to individual operators.
+## Combat
 
-## Signal repeaters
-The east and west repeater stations offer a 15-cargo extraction bonus. A solo operator calibrates either station. A duo or squad needs two distinct operators at separate stations within 40 seconds. Every surviving operator on that team can bank the bonus by extracting.
+The server validates each blaster ray, keeps its range at 120 studs and enforces 25 damage with a 0.35-second cooldown. Shots damage drones only. Dashes help escape the warned position. Scout warnings stay aimed at the position recorded when they start.
 
-## Glacier Relay
-A research basin bounded by ice fractures and four insulated shelters. Its narrow central trough exposes operators to cryogenic surges, while the outer shelter routes hold most of the salvage. Two extraction gates and two repeaters support the same squad and survey rules as Meridian. Hosted expeditions alternate the two destinations.
+Fast Swarmers arrive in groups when there is room. Each round features a crowned Elite that drops a guaranteed Core. Vault Wardens are tougher and can drop a higher-rarity Core. Quick successive defeats add a small cargo bonus to the drop. Downed teammates can be revived during their recovery window.
+
+## Collection
+
+Unbanked Cores are lost on failed expeditions. Successful extraction reveals the Wisp and adds it to the player collection. Rare discoveries have distinct feedback. The collection has 20 species across six rarity tiers and 1-in-50 Shiny variants. The Index counts regular and Shiny copies of the same species together for completion.
+
+Equip one Wisp for a colored lobby nameplate and follower. Fuse three identical copies into one upgraded copy, with at most three stars per variant. The Hall showcases the top three player entries, ordered by rarity, Shiny status and stars. Cosmetic blaster skins never change combat damage or movement.
+
+Daily goals reward drone defeats, extractions and secured Rare-or-better Wisps. A seven-day streak grants a Rare-or-better Wisp on day seven. Server profile receipts protect rewards and credit charges from repeated requests.
+
+## Interface
+
+The lobby keeps the appropriate Play or Queue action visible separately from pages such as Locker. The expedition HUD shows time, Greed, cargo, carried Wisps and the next useful step. New players receive three short prompts. Results distinguish secured from lost loot and keep Queue again visible below the scroll area.

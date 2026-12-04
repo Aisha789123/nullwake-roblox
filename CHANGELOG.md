@@ -92,3 +92,4 @@ Staying longer increases extraction cargo up to ×1.50. At two minutes, Overload
 Larger touch targets, comfortable spacing and controller access to the Wisp Index.
 Added separate audio cues for drone defeat, Core pickup and hatch rarities, and an Overload loop.
 Drone warnings and shot effects reuse beam parts. Round cleanup releases the drone pool.
+Refreshed the player guide and current design, and added original Blaster and Wisp artwork.
