@@ -76,3 +76,4 @@ Glacier points to nearby starting salvage and explains the choice between recove
 Meridian repeaters offer one team choice per expedition: an extraction credit bonus or a forty-second reveal of amber samples in the Survey Bunker.
 Glacier marks the closest shelter in a whiteout, identifies the exposed vault route, and gives relay synchronization its own interaction key.
 The vault opening, relic recovery and extraction each have distinct feedback. Glacier relics use the same recognizable shapes as the collection.
+Selecting a mode immediately after closing results now applies before a rapid queue request.

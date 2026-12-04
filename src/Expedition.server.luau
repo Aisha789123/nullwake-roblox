@@ -848,6 +848,14 @@ remote.OnServerEvent:Connect(function(player,action,target)
   if type(target) == "number" then remote:FireClient(player, "QueueReply", target, reason) end
   return
  end
+ if action == "SelectMode" then
+  if type(target) == "string" and Party.modes[target] and Profiles.get(player)
+   and player:GetAttribute("NW_Status") == "Lobby" then
+   attr(player, "Mode", target)
+   setNotice(player, nil)
+  end
+  return
+ end
  local t=now()
  if typeof(action)~="string" or t-(lastAction[player] or 0)<.25 then return end
  lastAction[player]=t
@@ -857,10 +865,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
  end
  local profile=Profiles.get(player)
  if not profile then return end
- if action == "SelectMode" and Party.modes[target] and player:GetAttribute("NW_Status") == "Lobby" then
-  attr(player, "Mode", target)
-  setNotice(player, nil)
- elseif action == "Invite" and type(target) == "number" and target == target and math.abs(target) < 2^53 and target % 1 == 0 then
+ if action == "Invite" and type(target) == "number" and target == target and math.abs(target) < 2^53 and target % 1 == 0 then
   setNotice(player, Party.invite(player, Players:GetPlayerByUserId(target)))
  elseif action == "AcceptParty" then
   setNotice(player, Party.accept(player))
