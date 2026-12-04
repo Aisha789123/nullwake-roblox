@@ -100,3 +100,6 @@ Opened the saved be6b6b6 build in Solo. A new profile could not display an unown
 
 ### Meridian first-minute guidance
 Normal-speed Studio Solo, via the lobby action and gameplay prompts. Walked to a landing crystal, recovered 8 cargo and banked it at North Gate. An initial gate probe was before opening and the retry after opening succeeded. The starter marker is a BillboardGui under PlayerGui, was visible at 9 studs, and the post-pickup HUD offered extraction or the gold vault route. In a separate round walked to the vault, waited for its normal opening, recovered the Flux Compass and saw two relics remaining. That run ended in Signal lost. The card showed 98 cargo and 1 artifact lost, named the Flux Compass, and paid zero. The vault prompt was probed before opening once, then worked after opening. Used no desktop or simulated key/mouse input.
+
+### Meridian repeater detour
+Normal-speed Studio Solo recovered the landing crystal, saw both +25 repeater markers, walked to West Repeater, calibrated it before the vault opened and saw the reward pending extraction. At North Gate the run banked 8 cargo and 25 signal bonus for 33 credits. Glacier keeps the existing 15 reward in source.

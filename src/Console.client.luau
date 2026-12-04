@@ -358,6 +358,14 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
     end
    end
   end
+  if mapName == "Meridian Array" and (player:GetAttribute("NW_Cargo") or 0) > 0
+   and (player:GetAttribute("NW_SignalProgress") or 0) < (player:GetAttribute("NW_SignalRequired") or 1) then
+   local repeaters = map:FindFirstChild("Signal Stations")
+   for _, station in ipairs(repeaters and repeaters:GetChildren() or {}) do
+    local console = station:FindFirstChild("Console")
+    if console then wanted[console] = {"CALIBRATE REPEATER  /  +" .. (state:GetAttribute("SignalReward") or 25), violet} end
+   end
+  end
   if gatesOpen and gateFolder then
    local contractGate = state:GetAttribute("ContractGate")
    for _, gate in ipairs(gateFolder:GetChildren()) do
@@ -390,6 +398,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   if root then
    local isGate = target:GetAttribute("ExtractionOpen") == true
    local priority = target == starter and -1 or (isGate == preferExtraction and 0 or 1)
+   if string.find(wanted[target][1], "CALIBRATE REPEATER", 1, true) then priority = 2 end
    local distance = (root.Position - target.Position).Magnitude
    if not best or priority < bestPriority or (priority == bestPriority and distance < bestDistance) then
     best, bestDistance, bestPriority = target, distance, priority
@@ -681,12 +690,14 @@ local function draw()
    signal.Text = string.format("GRID OUTAGE  %ds  /  FOLLOW THE ROUTE LIGHTS", timeLeft)
   end
  elseif signalProgress == signalRequired then
-  signal.Text = "REPEATERS CALIBRATED  /  +15 IF EXTRACTED"
+  signal.Text = string.format("REPEATERS CALIBRATED  /  +%d IF EXTRACTED", state:GetAttribute("SignalReward") or 15)
  elseif signalExpires then
   signal.Text = string.format("REPEATERS  %d/%d  /  %ds TO SYNC", signalProgress, signalRequired,
    math.max(0, math.ceil(signalExpires - workspace:GetServerTimeNow())))
  else
-  signal.Text = string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
+  signal.Text = meridian and string.format("OPTIONAL  /  CALIBRATE %d/%d  /  +%d IF EXTRACTED",
+   signalProgress, signalRequired, state:GetAttribute("SignalReward") or 25)
+   or string.format("OPTIONAL  /  CALIBRATE REPEATERS  %d/%d", signalProgress, signalRequired)
  end
  if pendingRequest and os.clock() >= pendingUntil then
   pendingRequest = nil

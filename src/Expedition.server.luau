@@ -25,6 +25,7 @@ local nextTeamId = 0
 local matchMode
 local signalChallenges = {}
 local SIGNAL_BONUS = 15
+local MERIDIAN_SIGNAL_BONUS = 25
 local PAIR_WINDOW = 40
 local active={}
 local recentBank = {}
@@ -168,6 +169,7 @@ local function publish()
  state:SetAttribute("Relays",relayCount)
  state:SetAttribute("Gates",gatesOpen)
  state:SetAttribute("VaultOpen", vaultOpen)
+ state:SetAttribute("SignalReward", activeMap == maps[1] and MERIDIAN_SIGNAL_BONUS or SIGNAL_BONUS)
  local compassAvailable = false
  local relicsRemaining = 0
  if vaultOpen and stock then
@@ -277,7 +279,8 @@ local function finish(player,reason,gateName)
  if contractCompleted then score += CONTRACT_BONUS end
  local signalChallenge = signalChallenges[run.teamId]
  local signalCompleted = reason == "Extracted" and signalChallenge and signalChallenge.completed
- if signalCompleted then score += SIGNAL_BONUS end
+ local signalBonus = signalCompleted and (activeMap == maps[1] and MERIDIAN_SIGNAL_BONUS or SIGNAL_BONUS) or 0
+ score += signalBonus
  local credited, dailyBonus, receipt = true, 0, nil
  if reason == "Extracted" then
   credited, dailyBonus, receipt = Profiles.change(player, {
@@ -305,7 +308,7 @@ local function finish(player,reason,gateName)
  end
  attr(player,"Banked",credited and score or 0)
  attr(player,"ContractBonus",credited and contractCompleted and CONTRACT_BONUS or 0)
- attr(player, "SignalBonus", credited and signalCompleted and SIGNAL_BONUS or 0)
+ attr(player, "SignalBonus", credited and signalBonus or 0)
  attr(player, "SignalProgress", nil)
  attr(player, "SignalRequired", nil)
  attr(player, "SignalExpires", nil)
