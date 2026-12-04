@@ -61,6 +61,68 @@ local layout = Instance.new("UIGridLayout")
 layout.CellSize = UDim2.new(.31, 0, 0, 54)
 layout.CellPadding = UDim2.new(.018, 0, 0, 6)
 layout.Parent = grid
+local indexButton = label("TextButton", "Wisp Index", UDim2.fromOffset(93, 42), UDim2.new(1, -105, 0, 108), gui)
+local indexPanel = Instance.new("Frame")
+indexPanel.Name = "WispIndex"
+indexPanel.Size = UDim2.new(.86, 0, .66, 0)
+indexPanel.Position = UDim2.fromScale(.5, .47)
+indexPanel.AnchorPoint = Vector2.new(.5, .5)
+indexPanel.BackgroundColor3 = Color3.fromRGB(12, 24, 39)
+indexPanel.Visible = false
+indexPanel.Parent = gui
+local indexSize = Instance.new("UISizeConstraint")
+indexSize.MaxSize = Vector2.new(560, 460)
+indexSize.Parent = indexPanel
+Instance.new("UICorner", indexPanel).CornerRadius = UDim.new(0, 9)
+local indexed = label("TextLabel", "Discovered", UDim2.new(1, -64, 0, 40), UDim2.fromOffset(5, 5), indexPanel)
+local closeIndex = label("TextButton", "Close", UDim2.fromOffset(51, 40), UDim2.new(1, -56, 0, 5), indexPanel)
+local speciesList = Instance.new("ScrollingFrame")
+speciesList.Name = "Species"
+speciesList.Size = UDim2.new(1, -12, 1, -54)
+speciesList.Position = UDim2.fromOffset(6, 48)
+speciesList.BackgroundTransparency = 1
+speciesList.BorderSizePixel = 0
+speciesList.CanvasSize = UDim2.new()
+speciesList.AutomaticCanvasSize = Enum.AutomaticSize.Y
+speciesList.ScrollingDirection = Enum.ScrollingDirection.Y
+speciesList.ScrollBarThickness = 4
+speciesList.Parent = indexPanel
+local speciesLayout = Instance.new("UIGridLayout")
+speciesLayout.CellSize = UDim2.new(.48, 0, 0, 59)
+speciesLayout.CellPadding = UDim2.new(.025, 0, 0, 6)
+speciesLayout.FillDirectionMaxCells = 2
+speciesLayout.SortOrder = Enum.SortOrder.LayoutOrder
+speciesLayout.Parent = speciesList
+local indexTiles = {}
+for position, info in ipairs(Wisps.species) do
+ local tile = label("TextLabel", info.id, UDim2.new(), UDim2.new(), speciesList)
+ tile.LayoutOrder = position
+ tile.TextColor3 = Wisps.rarityColor(info.rarity)
+ indexTiles[info.id] = tile
+end
+
+local function drawIndex()
+ local valid, collection = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("NW_WispCollection") or "{}")
+ if not valid or type(collection) ~= "table" then collection = {} end
+ local discovered, shinySpecies = 0, 0
+ for _, info in ipairs(Wisps.species) do
+  local regular = collection[info.id] or 0
+  local shiny = collection[info.id .. ":shiny"] or 0
+  local tile = indexTiles[info.id]
+  if regular + shiny > 0 then
+   discovered += 1
+   tile.Text = info.name .. " ×" .. (regular + shiny) .. "\n" .. Wisps.rarityNames[info.rarity]
+   if shiny > 0 then
+    shinySpecies += 1
+    tile.Text ..= " · Shiny ×" .. shiny
+   end
+  else
+   tile.Text = "???\n" .. Wisps.rarityNames[info.rarity]
+  end
+ end
+ indexed.Text = string.format("WISP INDEX  %d/%d  ·  SHINY %d", discovered, #Wisps.species, shinySpecies)
+end
+
 local notice = label("TextLabel", "", UDim2.new(.8, 0, 0, 58), UDim2.fromScale(.5, .07), gui)
 notice.AnchorPoint = Vector2.new(.5, 0)
 notice.Visible = false
@@ -98,21 +160,35 @@ local function status()
  carried.Visible = false
  carried.Text = "WISPS  " .. (player:GetAttribute("NW_CarriedWisps") or 0)
  dailyButton.Visible = open.Visible
+ indexButton.Visible = open.Visible
  if not open.Visible then
+  indexPanel.Visible = false
   grid.Visible = false
   dailyPanel.Visible = false
  end
 end
 open.Activated:Connect(function()
  dailyPanel.Visible = false
+ indexPanel.Visible = false
  grid.Visible = not grid.Visible
  if grid.Visible then redraw() end
 end)
 dailyButton.Activated:Connect(function()
  grid.Visible = false
+ indexPanel.Visible = false
  dailyPanel.Visible = not dailyPanel.Visible
  if dailyPanel.Visible then drawDaily() end
 end)
+indexButton.Activated:Connect(function()
+ grid.Visible = false
+ dailyPanel.Visible = false
+ indexPanel.Visible = not indexPanel.Visible
+ if indexPanel.Visible then speciesList.CanvasPosition = Vector2.zero end
+end)
+closeIndex.Activated:Connect(function() indexPanel.Visible = false end)
+player:GetAttributeChangedSignal("NW_WispCollection"):Connect(drawIndex)
+drawIndex()
+
 for _, attr in ipairs({"NW_WispDaily", "NW_WispLoginStreak"}) do
  player:GetAttributeChangedSignal(attr):Connect(function() if dailyPanel.Visible then drawDaily() end end)
 end
