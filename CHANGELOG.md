@@ -62,3 +62,6 @@ Added an artifact-tracking patrol drone with scan warning, pursuit, shelter coun
 
 ## Progression
 Added 50 XP for the first successful extraction each UTC day, a free field scanner with cooldown and a cosmetic Glacier ribbon at level 3.
+
+## Meridian vault race
+Meridian deploys faster and runs for three minutes. Nearby salvage supports early extraction, while the timed vault offers the Flux Compass plus two alternate relics. The crew gallery displays a successfully banked favorite to other players on the same server.

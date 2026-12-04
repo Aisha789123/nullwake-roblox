@@ -4,6 +4,7 @@ local Profiles=require(script.Parent.NullwakeProfile)
 local Party = require(script.Parent.NullwakeParty)
 local Recovery = require(script.Parent.NullwakeRecovery)
 local Drone = require(script.Parent.NullwakeDrone)
+local Artifacts = require(script.Parent.NullwakeArtifacts)
 local world=workspace:WaitForChild("Nullwake")
 local remote=Instance.new("RemoteEvent")
 remote.Name="NullwakeAction"
@@ -48,6 +49,44 @@ local maps = {
   hazardName = "CRYOGENIC SURGE", wideCondition = "WIDE CRYOGENIC SURGES",
  },
 }
+local gallery, vaultText, vaultLights, dropCaches = Artifacts.stage(world)
+for _, cache in ipairs(dropCaches) do table.insert(maps[1].loot, cache) end
+local exhibits = {}
+local vaultOpen = false
+local vaultReadyAt = 0
+local vaultFailsafeAt = 0
+
+local function clearExhibit(player)
+ local stand = exhibits[player]
+ if not stand then return end
+ if stand.model then stand.model:Destroy() stand.model = nil end
+ stand.player = nil
+ stand.label.Text = ""
+ exhibits[player] = nil
+end
+
+local function exhibit(player, artifactId, profile)
+ for _, item in ipairs(Artifacts.catalog) do
+  if item.id == artifactId and (profile.collection[artifactId] or 0) > 0 then
+   local stand = exhibits[player]
+   if not stand then
+    for _, candidate in ipairs(gallery) do
+     if not candidate.player then stand = candidate break end
+    end
+   end
+   if not stand then return end
+   if stand.model then stand.model:Destroy() end
+   stand.player = player
+   stand.model = Artifacts.sculpt(stand.label.Parent.Parent, item, stand.point, 1)
+   stand.model:SetAttribute("OwnerUserId", player.UserId)
+   stand.label.Text = player.DisplayName .. "  /  " .. item.name
+   exhibits[player] = stand
+   player:SetAttribute("NW_DisplayArtifact", artifactId)
+   return
+  end
+ end
+end
+
 local mapCursor = 1
 local activeMap
 local drone
@@ -128,6 +167,21 @@ local function publish()
  state:SetAttribute("Ends",deadline)
  state:SetAttribute("Relays",relayCount)
  state:SetAttribute("Gates",gatesOpen)
+ state:SetAttribute("VaultOpen", vaultOpen)
+ local compassAvailable = false
+ local relicsRemaining = 0
+ if vaultOpen and stock then
+  for item, prompt in pairs(stock) do
+   if item.Name == "Artifact" and prompt.Enabled then
+    relicsRemaining += 1
+    if item:GetAttribute("ArtifactId") == "fluxCompass" then compassAvailable = true end
+   end
+  end
+ end
+ state:SetAttribute("CompassAvailable", compassAvailable)
+ state:SetAttribute("RelicsRemaining", relicsRemaining)
+ state:SetAttribute("VaultAt", vaultReadyAt)
+ state:SetAttribute("VaultFailsafeAt", vaultFailsafeAt)
  state:SetAttribute("Hazard",hazard)
  state:SetAttribute("Condition",conditionName)
  state:SetAttribute("ContractGate",requiredGate)
@@ -307,6 +361,7 @@ function removeQueueEntry(entry)
 end
 
 Players.PlayerRemoving:Connect(function(player)
+ clearExhibit(player)
  local entry = queuedByPlayer[player]
  if entry then removeQueueEntry(entry) end
  Party.remove(player)
@@ -469,7 +524,7 @@ local function installSalvage(map)
  for _, part in ipairs(map.loot) do
  local artifact = part.Name == "Artifact"
  local p=prompt(part,"Recover",artifact and 1.5 or .35,function(player,interaction)
-  if artifact and relayCount<#relays then return end
+  if artifact and not vaultOpen then return end
   interaction.Enabled=false
   part.Transparency=1
   local run=active[player]
@@ -487,6 +542,12 @@ local function installSalvage(map)
   end
   attr(player,"Cargo",run.score)
   feedback:FireClient(player, "Cargo", value, part.Position)
+  if artifact then
+   if activeMap == maps[1] and part:GetAttribute("ArtifactId") == "fluxCompass" then
+    vaultText.Text = "COMPASS CLAIMED   /   CHECK REMAINING RELICS"
+   end
+   publish()
+  end
   end, nil, map)
   p.Enabled = false
   map.stock[part] = p
@@ -532,6 +593,22 @@ local function installRepeaters(map)
  end
 end
 
+local function openVault()
+ if vaultOpen then return end
+ vaultOpen = true
+ for item,itemPrompt in pairs(stock) do
+  if item.Name == "Artifact" then
+   item.Transparency = activeMap == maps[1] and .99 or 0
+   itemPrompt.Enabled = true
+  end
+ end
+ if activeMap == maps[1] then
+  vaultText.Text = "VAULT OPEN   /   FLUX COMPASS +90"
+  for _, light in ipairs(vaultLights) do light.Color = Color3.fromRGB(91, 233, 255) end
+ end
+ publish()
+end
+
 local function installRelays(map)
  map.switches = {}
  map.relayHomes = {}
@@ -545,11 +622,7 @@ local function installRelays(map)
   part:SetAttribute("Synchronized", true)
   feedback:FireClient(player, "Synchronized")
   relayCount+=1
-  if relayCount==#relays then
-   for item,itemPrompt in pairs(stock) do
-    if item.Name=="Artifact" then item.Transparency=0 itemPrompt.Enabled=true end
-   end
-  end
+  if relayCount == #relays and (map ~= maps[1] or now() >= vaultReadyAt) then openVault() end
   publish()
   end, nil, map)
   p.Enabled = false
@@ -759,6 +832,8 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
+ elseif action == "DisplayArtifact" and player:GetAttribute("NW_Status") == "Lobby" and type(target) == "string" then
+  exhibit(player, target, profile)
  elseif action == "Scan" and active[player] and not downed[player] then
   local timestamp = now()
   if timestamp >= (player:GetAttribute("NW_ScanReadyAt") or 0) then
@@ -789,11 +864,19 @@ local function begin(teams)
  stock, switches, doors = activeMap.stock, activeMap.switches, activeMap.doors
  phase="Expedition"
  local startedAt = now()
- deadline = startedAt + 360
+ local meridian = activeMap == maps[1]
+ deadline = startedAt + (meridian and 180 or 360)
+ vaultOpen = false
+ vaultReadyAt = meridian and startedAt + 72 or 0
+ vaultFailsafeAt = meridian and startedAt + 96 or 0
+ if meridian then
+  vaultText.Text = "REACTOR VAULT   /   FLUX COMPASS +90"
+  for _, light in ipairs(vaultLights) do light.Color = Color3.fromRGB(255, 197, 89) end
+ end
  local unstable = random:NextInteger(1, 2) == 1
  conditionName = unstable and activeMap.wideCondition or "EARLY EXTRACTION"
  pulseWidth = unstable and activeMap.wideWidth or activeMap.normalWidth
- gateOpensAt = startedAt + (unstable and 60 or 45)
+ gateOpensAt = startedAt + (meridian and 22 or (unstable and 60 or 45))
  weatherAt = startedAt + random:NextInteger(72, 98)
  weatherEnds = weatherAt + (activeMap.name == "Glacier Relay" and 24 or 18)
  weatherPhase = ""
@@ -812,7 +895,7 @@ local function begin(teams)
  hazard=""
  local crystals = {}
  for _, item in ipairs(loot) do
-  if item.Name == "Crystal" and not item:GetAttribute("CacheSalvage") then table.insert(crystals, item) end
+  if item.Name == "Crystal" and not item:GetAttribute("CacheSalvage") and not item:GetAttribute("DropCache") then table.insert(crystals, item) end
  end
  for index = #crystals, 2, -1 do
   local swapIndex = random:NextInteger(1, index)
@@ -831,11 +914,22 @@ local function begin(teams)
   {id = "fluxCompass", name = "Flux Compass", value = 45},
  }
  for index, item in ipairs(artifacts) do
-  local definition = definitions[index]
+  local definition = (meridian and Artifacts.catalog or definitions)[index]
   if definition then
    item:SetAttribute("ArtifactId", definition.id)
    item:SetAttribute("SalvageValue", definition.value)
    stock[item].ObjectText = string.format("%s · +%d", definition.name, definition.value)
+   if meridian and not item:FindFirstChild(definition.name) then
+    local model = Artifacts.sculpt(item, definition, CFrame.new(item.Position), 1.15)
+    for _, piece in model:GetChildren() do piece:SetAttribute("OpenTransparency", piece.Transparency) end
+    local function refresh()
+     for _, piece in model:GetChildren() do
+      piece.Transparency = item.Transparency >= 1 and 1 or piece:GetAttribute("OpenTransparency")
+     end
+    end
+    item:GetPropertyChangedSignal("Transparency"):Connect(refresh)
+    refresh()
+   end
   end
  end
  for _, item in ipairs(loot) do
@@ -843,7 +937,7 @@ local function begin(teams)
   local available = false
   if item.Name ~= "Artifact" then
    local isRare = rareCrystals[item] or item:GetAttribute("CacheSalvage") == true
-   available = isRare or random:NextNumber() < .84
+   available = item:GetAttribute("DropCache") or isRare or random:NextNumber() < .84
    item.Color = isRare and rareColor or commonColor
    item:SetAttribute("SalvageTier", isRare and "Rare" or "Common")
    item:SetAttribute("SalvageValue", isRare and 18 or 8)
@@ -955,6 +1049,9 @@ local function endRound()
   prompt.Parent.Parent:SetAttribute("ExtractionClosed", false)
  end
  phase="Lobby"
+ vaultOpen = false
+ vaultReadyAt = 0
+ vaultFailsafeAt = 0
  weatherPhase = ""
  weatherAt = 0
  weatherEnds = 0
@@ -980,7 +1077,7 @@ while task.wait(.25) do
   matchMode = pickMode()
   if matchMode then
    phase = "Countdown"
-   deadline = t + 12
+   deadline = t + (maps[mapCursor] == maps[1] and 6 or 12)
    publish()
   end
  elseif phase == "Countdown" then
@@ -1007,6 +1104,10 @@ while task.wait(.25) do
    endRound()
   else
    updateWeather(t)
+   if activeMap == maps[1] and not vaultOpen
+    and ((relayCount == #relays and t >= vaultReadyAt) or t >= vaultFailsafeAt) then
+    openVault()
+   end
    updateDrone(t)
    if not gatesOpen and t >= gateOpensAt then
     gatesOpen=true

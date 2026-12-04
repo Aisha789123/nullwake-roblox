@@ -164,6 +164,12 @@ end
 local play=button(panel,"Queue expedition",181,function() remote:FireServer("Queue") end)
 local profile=button(panel,"Profile",232,function() page=(page=="Profile" or page=="Rankings") and "Briefing" or "Profile" end,0,.25)
 local shop=button(panel,"Locker",232,function() page=page=="Locker" and "Briefing" or "Locker" end,.25,.25)
+local exhibitIndex = 1
+local exhibitItems = {{"phaseLens", "Phase Lens"}, {"signalArchive", "Signal Archive"}, {"fluxCompass", "Flux Compass"}}
+local nextExhibit = button(panel, "Next artifact", 181, function() exhibitIndex = exhibitIndex % #exhibitItems + 1 end, 0, .5)
+local showExhibit = button(panel, "Display favorite", 181, function()
+ remote:FireServer("DisplayArtifact", exhibitItems[exhibitIndex][1])
+end, .5, .5)
 local inventoryButton = button(panel, "Inventory", 232, function() page = page == "Inventory" and "Briefing" or "Inventory" end, .5, .25)
 local guideButton = button(panel, "Guide", 232, function() page = page == "Guide" and "Briefing" or "Guide" end, .75, .25)
 local trainingButton = button(panel, "Start training", 181, function() remote:FireServer("Training") end)
@@ -311,7 +317,7 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   local relays = map:FindFirstChild("Relays")
   local salvage = map:FindFirstChild("Salvage")
   local gateFolder = map:FindFirstChild("Gates")
-  if relays and relayCount < relayTarget then
+  if relays and not state:GetAttribute("VaultOpen") and relayCount < relayTarget then
    for _, relay in ipairs(relays:GetChildren()) do
     if relay:IsA("BasePart") and relay:GetAttribute("Synchronized") ~= true then
      wanted[relay] = {"SYNC RELAY", relayColor}
@@ -565,13 +571,31 @@ local function draw()
  end
  local hazardText = state:GetAttribute("Hazard") or ""
  local firstTip = attr("FirstExpedition") and remain > 340
- if firstTip then objective = "First expedition: follow the orange markers and hold Synchronize at a relay." end
+ local meridian = mapName == "MERIDIAN ARRAY"
+ local vaultOpen = state:GetAttribute("VaultOpen")
+ if meridian then
+  if vaultOpen then
+   if state:GetAttribute("CompassAvailable") then
+    objective = "Vault open. Take the Compass, or bank what you have."
+   elseif (state:GetAttribute("RelicsRemaining") or 0) > 0 then
+    objective = "Compass claimed. Other vault relics are still available."
+   else
+    objective = "Vault empty. Recover field salvage, calibrate repeaters, or extract."
+   end
+  elseif not gates then
+   objective = "Take nearby salvage or follow gold to the vault."
+  else
+   objective = "Bank now for safety or stay to contest the vault."
+  end
+ elseif firstTip then
+  objective = "First expedition: follow the orange markers and hold Synchronize at a relay."
+ end
  local routeHint = updateWaypoints(active and not downedUntil, gates, preferExtraction)
  if downedUntil then
   alert.Text = string.format("DOWNED  /  TEAMMATE CAN REVIVE IN %ds",
    math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow())))
  else
-  alert.Text = hazardText ~= "" and hazardText or attr("DroneNotice") or routeHint or objective
+  alert.Text = hazardText ~= "" and hazardText or attr("DroneNotice") or (meridian and objective or routeHint or objective)
  end
  contract.Text = string.format(
   "%s  •  CONTRACT: %d/2 AMBER → %s",
@@ -579,6 +603,17 @@ local function draw()
   attr("Rare") or 0,
   state:GetAttribute("ContractGate") or ""
  )
+ if meridian then
+  if vaultOpen then
+   contract.Text = state:GetAttribute("CompassAvailable") and "VAULT OPEN   /   FLUX COMPASS +90"
+    or string.format("COMPASS CLAIMED   /   %d RELICS LEFT", state:GetAttribute("RelicsRemaining") or 0)
+  else
+   local fast = (state:GetAttribute("Relays") or 0) == relayTarget
+   local at = state:GetAttribute(fast and "VaultAt" or "VaultFailsafeAt") or 0
+   local countdown = math.max(0, math.ceil(at - workspace:GetServerTimeNow()))
+   contract.Text = string.format("VAULT IN %ds   /   %s", countdown, fast and "RELAYS READY" or "SYNC ALL 3 FOR EARLY ACCESS")
+  end
+ end
  local signalProgress = attr("SignalProgress") or 0
  local signalRequired = attr("SignalRequired") or 1
  local signalExpires = attr("SignalExpires")
@@ -616,14 +651,18 @@ local function draw()
  rankingsButton.Visible = not training and not profileUnavailable and (page == "Profile" or page == "Rankings")
  rankingsButton.Text = page == "Rankings" and "Back to profile" or "View server rankings"
  retryProfile.Visible = profileUnavailable
- play.Visible = not partyOpen and not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker"
+ play.Visible = not partyOpen and not profileUnavailable and not training and not trainingButton.Visible and not rankingsButton.Visible and page ~= "Locker" and page ~= "Inventory"
  profile.Visible = not training and not profileUnavailable
  shop.Visible = not training and not profileUnavailable
  play.Active=canQueue
  play.TextColor3=canQueue and cyan or muted
  play.Text = status == "Queued" and ("Leave " .. (queuedMode or mode) .. " queue" .. (showCountdown and ("  /  " .. clock) or ""))
-  or (canQueue and ("Queue " .. mode .. " expedition") or (partyLeader and "Party leader queues" or "Connecting"))
+  or (canQueue and ("Deploy  /  " .. mode) or (partyLeader and "Party leader queues" or "Connecting"))
  inventoryButton.Visible = not training and not profileUnavailable
+ local selectedExhibit = exhibitItems[exhibitIndex]
+ nextExhibit.Visible = page == "Inventory" and status == "Lobby"
+ showExhibit.Visible = nextExhibit.Visible and (attr(selectedExhibit[1]) or 0) > 0
+ showExhibit.Text = attr("DisplayArtifact") == selectedExhibit[1] and "Displayed" or "Display favorite"
  guideButton.Visible = not training and not profileUnavailable
  ion.Visible=not profileUnavailable and not training and page=="Locker"
  ribbon.Visible = ion.Visible
@@ -665,11 +704,11 @@ local function draw()
   subtitle.Text="COSMETIC LOCKER"
   copy.Text=string.format("%d credits available. Glacier ribbon unlocks at level 3.",attr("credits") or 0)
  elseif page == "Inventory" then
-  subtitle.Text = "ARTIFACT COLLECTION"
-  copy.Text = string.format(
-   "Phase Lens ×%d  •  Signal Archive ×%d\nFlux Compass ×%d  •  %d survey contracts",
-   attr("phaseLens") or 0, attr("signalArchive") or 0, attr("fluxCompass") or 0, attr("contracts") or 0
-  )
+  subtitle.Text = "CREW COLLECTION"
+  local count = attr(selectedExhibit[1]) or 0
+  local display = attr("DisplayArtifact") == selectedExhibit[1] and "Displayed at the rear-right of staging."
+   or (count > 0 and "Display this find in the crew gallery." or "Extract with this artifact to display it.")
+  copy.Text = string.format("%s  ×%d\n%s", selectedExhibit[2], count, display)
  elseif page=="Guide" then
   subtitle.Text="FIELD GUIDE"
   copy.Text="Recover crystals and activate three relays to unlock the vault. Bank two amber crystals at the contract gate for bonus credits."
@@ -678,7 +717,7 @@ local function draw()
   local queueLabel = queuedMode or mode
   local notice = attr("PartyNotice")
   copy.Text = string.format("%s  /  %d in queue%s", queueLabel, state:GetAttribute("Queued" .. queueLabel) or 0,
-   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or ((attr("extracts") or 0) == 0 and "\nNew operator? Open Guide → Start training." or "\nRecover cargo. Extract to keep it.")))
+   notice and ("\n" .. notice) or (phase == "Expedition" and "\nCurrent expedition in progress." or ((attr("extracts") or 0) == 0 and "\nTake a quick haul or stay for the vault. Training is optional in Guide." or "\nRecover cargo. Extract to keep it.")))
  end
 end
 draw()
