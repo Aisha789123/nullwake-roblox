@@ -229,6 +229,19 @@ local function sendProfile(player)
  attr(player, "contracts", data.contracts)
  attr(player, "WispCollection", HttpService:JSONEncode(data.wispProgress.wisps))
  attr(player, "EquippedWisp", data.wispProgress.equippedWisp)
+ local equipped = data.wispProgress.equippedWisp
+ attr(player, "WispStars", HttpService:JSONEncode(data.wispProgress.stars))
+ attr(player, "EquippedWispStars", equipped and data.wispProgress.stars[equipped] or 0)
+ local best, score
+ for key, quantity in pairs(data.wispProgress.wisps) do
+  local info, shiny = Wisps.describe(key)
+  if info and quantity > 0 then
+   local priority = info.rarity * 10 + (shiny and 5 or 0) + (data.wispProgress.stars[key] or 0)
+   if not score or priority > score or (priority == score and key < best) then best, score = key, priority end
+  end
+ end
+ attr(player, "HallWisp", best)
+ attr(player, "HallWispStars", best and data.wispProgress.stars[best] or 0)
  local progress = data.wispProgress
  attr(player, "WispLoginStreak", progress.streak)
  attr(player, "WispDaily", HttpService:JSONEncode(progress.daily.day == utcDay() and progress.daily.counts or {}))
@@ -314,9 +327,9 @@ local function finish(player,reason,gateName)
  if reason == "Extracted" and credited and next(run.wisps) then
   feedback:FireClient(player, "WispHatch", run.wisps)
   for key in pairs(run.wisps) do
-   local species = Wisps.describe(key)
-   if species and species.rarity >= 5 then
-    feedback:FireAllClients("WispFound", player.DisplayName, key)
+   local species, shiny = Wisps.describe(key)
+   if species and (species.rarity >= 5 or shiny) then
+    feedback:FireAllClients("WispFound", player.DisplayName, key, player.UserId)
    end
   end
  end
@@ -1042,6 +1055,11 @@ remote.OnServerEvent:Connect(function(player,action,target)
   end
  elseif action=="Dismiss" then
   attr(player,"Result",nil)
+ elseif action == "FuseWisp" and player:GetAttribute("NW_Status") == "Lobby"
+  and type(target) == "table" and type(target.id) == "string" and type(target.stars) == "number"
+  and Wisps.describe(target.id) and (profile.wispProgress.wisps[target.id] or 0) >= 3 then
+  Profiles.change(player, {kind = "wispFuse", id = target.id, expected = target.stars})
+  sendProfile(player)
  elseif action == "EquipWisp" and player:GetAttribute("NW_Status") == "Lobby"
   and type(target) == "string" and profile.wispProgress.wisps[target] and Wisps.describe(target) then
   Profiles.change(player, {kind = "wispEquip", id = target})

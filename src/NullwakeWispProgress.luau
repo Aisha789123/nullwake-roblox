@@ -7,11 +7,16 @@ local function count(value)
 end
 
 function Progress.read(source)
- local data = {wisps = {}, daily = {day = 0, counts = {}, claimed = {}}, loginDay = 0, streak = 0}
+ local data = {wisps = {}, stars = {}, daily = {day = 0, counts = {}, claimed = {}}, loginDay = 0, streak = 0}
  if type(source) ~= "table" then return data end
  if type(source.wisps) == "table" then
   for id, quantity in pairs(source.wisps) do
    if type(id) == "string" and count(quantity) > 0 then data.wisps[id] = count(quantity) end
+  end
+ end
+ if type(source.stars) == "table" then
+  for id, stars in pairs(source.stars) do
+   if data.wisps[id] then data.stars[id] = math.min(3, count(stars)) end
   end
  end
  if type(source.equippedWisp) == "string" and data.wisps[source.equippedWisp] then
@@ -45,6 +50,13 @@ function Progress.apply(data, operation)
   end
  elseif operation.kind == "wispEquip" then
   if data.wisps[operation.id] then data.equippedWisp = operation.id end
+ elseif operation.kind == "wispFuse" then
+  local id = operation.id
+  local stars = data.stars[id] or 0
+  if stars == operation.expected and stars < 3 and (data.wisps[id] or 0) >= 3 then
+   data.wisps[id] -= 2
+   data.stars[id] = stars + 1
+  end
  elseif operation.kind == "wispBank" then
   for id, quantity in pairs(operation.wisps) do
    data.wisps[id] = (data.wisps[id] or 0) + count(quantity)

@@ -138,6 +138,8 @@ local function redraw()
  local raw = player:GetAttribute("NW_WispCollection")
  local valid, collection = pcall(HttpService.JSONDecode, HttpService, raw or "{}")
  if not valid then return end
+ local _, stars = pcall(HttpService.JSONDecode, HttpService, player:GetAttribute("NW_WispStars") or "{}")
+ if type(stars) ~= "table" then stars = {} end
  local keys = {}
  for key in pairs(collection) do table.insert(keys, key) end
  table.sort(keys)
@@ -149,7 +151,15 @@ local function redraw()
    local text = (shiny and "Shiny " or "") .. info.name .. " ×" .. collection[key]
    local tile = label("TextButton", text .. "\n" .. (equipped and "Equipped" or Wisps.rarityNames[info.rarity]), UDim2.new(), UDim2.new(), grid)
    tile.TextColor3 = Wisps.rarityColor(info.rarity)
+   local current = stars[key] or 0
+   if current > 0 then tile.Text ..= "  " .. string.rep("★", current) end
    tile.Activated:Connect(function() remote:FireServer("EquipWisp", key) end)
+   if collection[key] >= 3 and current < 3 then
+    local fuse = label("TextButton", "Fuse 3 " .. info.name .. "\nEarn ★", UDim2.new(), UDim2.new(), grid)
+    fuse.Activated:Connect(function()
+     remote:FireServer("FuseWisp", {id = key, stars = current})
+    end)
+   end
   end
  end
 end
@@ -192,7 +202,7 @@ drawIndex()
 for _, attr in ipairs({"NW_WispDaily", "NW_WispLoginStreak"}) do
  player:GetAttributeChangedSignal(attr):Connect(function() if dailyPanel.Visible then drawDaily() end end)
 end
-for _, attr in ipairs({"NW_WispCollection", "NW_EquippedWisp"}) do
+for _, attr in ipairs({"NW_WispCollection", "NW_EquippedWisp", "NW_WispStars"}) do
  player:GetAttributeChangedSignal(attr):Connect(function() if grid.Visible then redraw() end end)
 end
 player:GetAttributeChangedSignal("NW_Status"):Connect(status)
@@ -200,11 +210,25 @@ player:GetAttributeChangedSignal("NW_CarriedWisps"):Connect(status)
 status()
 
 local noticeId = 0
-local function announce(message, rarity, playSound)
+local flash = Instance.new("Frame")
+flash.Name = "RareWispFlash"
+flash.Size = UDim2.fromScale(1, 1)
+flash.BackgroundTransparency = 1
+flash.BorderSizePixel = 0
+flash.ZIndex = 0
+flash.Parent = gui
+local tweenService = game:GetService("TweenService")
+local function announce(message, rarity, playSound, special)
  noticeId += 1
  local id = noticeId
  notice.Text, notice.TextColor3 = message, Wisps.rarityColor(rarity)
- notice.TextSize = rarity >= 5 and 23 or 16
+ local large = special or rarity >= 5
+ notice.TextSize = large and 23 or 16
+ if large then
+  flash.BackgroundColor3 = special and Color3.fromRGB(255, 215, 106) or Wisps.rarityColor(rarity)
+  flash.BackgroundTransparency = .72
+  tweenService:Create(flash, TweenInfo.new(.6), {BackgroundTransparency = 1}):Play()
+ end
  notice.Visible = true
  if playSound then chime.PlaybackSpeed = rarity >= 5 and .8 or 1.12; chime:Play() end
  task.delay(rarity >= 5 and 4 or 2.8, function() if id == noticeId then notice.Visible = false end end)
@@ -222,7 +246,7 @@ player:GetAttributeChangedSignal("NW_LoginWispHatch"):Connect(showLoginHatch)
 player:GetAttributeChangedSignal("NW_Status"):Connect(showLoginHatch)
 showLoginHatch()
 
-Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, first, second)
+Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, first, second, finderId)
  if kind == "WispCore" then
   announce("WISP CORE  /  EXTRACT TO KEEP", 3, false)
  elseif kind == "WispHatch" then
@@ -232,10 +256,91 @@ Storage:WaitForChild("NullwakeFeedback").OnClientEvent:Connect(function(kind, fi
    count = (count or 0) + quantity
    if info and (not best or info.rarity > rarest) then best, rarest, shiny = info.name, info.rarity, golden end
   end
-  if best then announce("HATCHED  /  " .. (shiny and "Shiny " or "") .. best .. "  ·  " .. Wisps.rarityNames[rarest] .. (count > 1 and ("  +" .. (count - 1) .. " more") or ""), rarest, true) end
- elseif kind == "WispFound" and first ~= player.DisplayName then
+  if best then announce("HATCHED  /  " .. (shiny and "Shiny " or "") .. best .. "  ·  " .. Wisps.rarityNames[rarest] .. (count > 1 and ("  +" .. (count - 1) .. " more") or ""), rarest, true, shiny) end
+ elseif kind == "WispFound" and finderId ~= player.UserId then
   local info, shiny = Wisps.describe(second)
-  if info then announce(first .. " hatched " .. (shiny and "Shiny " or "") .. info.name, info.rarity, false) end
+  if info then announce(first .. " hatched " .. (shiny and "Shiny " or "") .. info.name, info.rarity, true, shiny) end
+ end
+end)
+
+local function wispName(info, shiny, stars)
+ return (shiny and "Shiny " or "") .. info.name .. (stars > 0 and ("  " .. string.rep("★", stars)) or "")
+end
+
+local function nameplate(parent, adornee, name, rarity, height)
+ local board = Instance.new("BillboardGui")
+ board.Name = "WispNameplate"
+ board.Adornee = adornee
+ board.AlwaysOnTop = true
+ board.Size = UDim2.fromOffset(168, 35)
+ board.StudsOffsetWorldSpace = Vector3.new(0, height, 0)
+ board.MaxDistance = 70
+ board.Parent = parent
+ local title = label("TextLabel", name, UDim2.fromScale(1, 1), UDim2.new(), board)
+ title.BackgroundTransparency = .24
+ title.TextColor3 = Wisps.rarityColor(rarity)
+end
+
+local function brighten(model, stars)
+ if stars == 0 then return end
+ model:ScaleTo(1 + .18 * stars)
+ local light = Instance.new("PointLight")
+ light.Color = model.PrimaryPart.Color
+ light.Brightness = .7 + .45 * stars
+ light.Range = 5 + 2 * stars
+ light.Parent = model.PrimaryPart
+end
+
+local hall = Instance.new("Folder")
+hall.Name = "Hall of Wisps"
+hall.Parent = workspace
+local plinths, displays = {}, {}
+for slot = 1, 3 do
+ local pedestal = Instance.new("Part")
+ pedestal.Name = "Wisp Plinth"
+ pedestal.Anchored, pedestal.CanCollide, pedestal.CanTouch, pedestal.CanQuery = true, false, false, false
+ pedestal.Material = Enum.Material.Metal
+ pedestal.Color = Color3.fromRGB(31, 51, 72)
+ pedestal.Size = Vector3.new(4.5, 1.6, 4)
+ pedestal.Position = Vector3.new(-35 + (slot - 2) * 5, 1, 34)
+ pedestal.Parent = hall
+ plinths[slot] = pedestal
+end
+nameplate(hall, plinths[2], "HALL OF WISPS", 3, 5)
+task.spawn(function()
+ while gui.Parent do
+  local lobby = player:GetAttribute("NW_Status") == "Lobby"
+  hall.Parent = lobby and workspace or nil
+  if lobby then
+   local entries = {}
+   for _, other in ipairs(Players:GetPlayers()) do
+    local key = other:GetAttribute("NW_HallWisp")
+    local stars = other:GetAttribute("NW_HallWispStars") or 0
+    local info, shiny = Wisps.describe(key)
+    if info then table.insert(entries, {player = other, key = key, stars = stars, info = info, shiny = shiny,
+     score = info.rarity * 10 + (shiny and 5 or 0) + stars}) end
+   end
+   table.sort(entries, function(a, b)
+    if a.score == b.score then return a.player.UserId < b.player.UserId end
+    return a.score > b.score
+   end)
+   for slot, plinth in ipairs(plinths) do
+    local entry = entries[slot]
+    local old = displays[slot]
+    local signature = entry and (entry.player.UserId .. ":" .. entry.key .. ":" .. entry.stars)
+    if old and signature ~= old.signature then old.model.Parent = nil; displays[slot] = nil; old = nil end
+    if entry and not old then
+     local model = Wisps.model(entry.key)
+     brighten(model, entry.stars)
+     model:PivotTo(CFrame.new(plinth.Position + Vector3.new(0, 2.2, 0)))
+     model.Parent = hall
+     nameplate(model, model.PrimaryPart, wispName(entry.info, entry.shiny, entry.stars) .. "\n" .. entry.player.DisplayName,
+      entry.info.rarity, 2.1)
+     displays[slot] = {model = model, signature = signature}
+    end
+   end
+  end
+  task.wait(1)
  end
 end)
 
@@ -251,19 +356,23 @@ RunService.RenderStepped:Connect(function(dt)
  local time = os.clock()
  for _, other in ipairs(Players:GetPlayers()) do
   local key = other:GetAttribute("NW_EquippedWisp")
+  local stars = other:GetAttribute("NW_EquippedWispStars") or 0
   local root = other.Character and other.Character:FindFirstChild("HumanoidRootPart")
   if not key or not root or other:GetAttribute("NW_Status") ~= "Lobby" then
    hideFollower(other)
   else
    local goal = root.CFrame * CFrame.new(2.4, .6 + math.sin(time * 3) * .28, 2.5)
    local entry = followers[other]
-   if entry and entry.key ~= key then hideFollower(other); entry = nil end
+   if entry and (entry.key ~= key or entry.stars ~= stars or entry.root ~= root) then hideFollower(other); entry = nil end
    if not entry then
     local model = Wisps.model(key)
     if model then
+     brighten(model, stars)
      model:PivotTo(goal)
      model.Parent = workspace
-     entry = {key = key, model = model}
+     local info, shiny = Wisps.describe(key)
+     nameplate(model, root, wispName(info, shiny, stars), info.rarity, 4.1)
+     entry = {key = key, stars = stars, root = root, model = model}
      followers[other] = entry
     end
    end

@@ -30,7 +30,7 @@ end
 
 function ProfileData.apply(data, operation)
  local dailyBonus = 0
- if operation.kind == "wispEquip" or operation.kind == "wispLogin" or operation.kind == "wispBank" then
+ if operation.kind == "wispFuse" or operation.kind == "wispEquip" or operation.kind == "wispLogin" or operation.kind == "wispBank" then
   local reward = WispProgress.apply(data.wispProgress, operation)
   data.credits += reward
  elseif operation.kind == "bank" then

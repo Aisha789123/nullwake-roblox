@@ -85,3 +85,4 @@ Added three daily goals, a login streak, and a guaranteed Rare-or-better Wisp re
 Added three first-expedition tips, a hit marker and a lobby motif. Drone shots now stay aimed at the warned position so players can evade.
 Day seven now reveals the login Wisp in the lobby after the reward is saved.
 The lobby Wisp Index tracks all 20 species and Shiny discoveries.
+The lobby showcases rare Wisps, and matching copies can fuse into an upgraded Wisp.
