@@ -2,6 +2,7 @@ local Players=game:GetService("Players")
 local ReplicatedStorage=game:GetService("ReplicatedStorage")
 local Profiles=require(script.Parent.NullwakeProfile)
 local Party = require(script.Parent.NullwakeParty)
+local Combat = require(script.Parent.NullwakeCombat)
 local Recovery = require(script.Parent.NullwakeRecovery)
 local Drone = require(script.Parent.NullwakeDrone)
 local Artifacts = require(script.Parent.NullwakeArtifacts)
@@ -842,6 +843,17 @@ trainingPrompt(training["Practice extraction"], "Extract", 2.5, function(player)
 end)
 
 remote.OnServerEvent:Connect(function(player,action,target)
+ if action == "FireBlaster" or action == "Dash" then
+  local run = active[player]
+  if not run or downed[player] then return end
+  if action == "Dash" then
+   Combat.dash(player, run, now())
+  else
+   local origin, impact, hit = Combat.fire(player, run, target, now())
+   if origin then feedback:FireAllClients("Blaster", origin, impact, player, hit) end
+  end
+  return
+ end
  if action == "Queue" or action == "LeaveQueue" then
   local reason
   if action == "Queue" then reason = joinQueue(player) else leaveQueue(player) end
