@@ -98,3 +98,4 @@ The HUD shows the first gate countdown and points out the optional nearby shoota
 Relays can be synchronized up close or charged from a clear line of sight with two shots.
 Results keep secured Wisp names and lost Core counts visible after the hatch banner.
 Relay sync now shows how many are left and the objective keeps the count visible while the vault is locked.
+Overload places one reinforcement near the final exit, making late extraction an active decision.

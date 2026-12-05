@@ -336,7 +336,7 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
   showCargo(value, position)
   if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
  elseif kind == "Overload" then
-  announce("OVERLOAD  /  MORE DRONES", Color3.fromRGB(255, 105, 105))
+  announce("OVERLOAD  /  DRONES GUARD THE FINAL GATE", Color3.fromRGB(255, 105, 105))
  elseif kind == "Synchronized" then
   local total = state:GetAttribute("RelayTarget") or 3
   local synchronized = value or state:GetAttribute("Relays") or 0

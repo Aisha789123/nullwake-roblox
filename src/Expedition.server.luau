@@ -701,7 +701,7 @@ local function hitRoundSupply(part)
  return true
 end
 
-local function spawnThreat(index, role, offset)
+local function spawnThreat(index, role, offset, overrideHome)
  local warden = role == "Warden"
  local elite, swarmer = role == "Elite", role == "Swarmer"
  local center = activeMap.hazardCenter
@@ -715,7 +715,9 @@ local function spawnThreat(index, role, offset)
  part.Anchored, part.CanCollide, part.CanTouch = true, false, false
  part.Material = Enum.Material.Neon
  part.Color = warden and Color3.fromRGB(255, 114, 81) or Color3.fromRGB(255, 72, 136)
+ if overrideHome then home = overrideHome end
  if offset then home += offset end
+ part:SetAttribute("ExitGuard", overrideHome ~= nil)
  if elite then
   part.Color = Color3.fromRGB(255, 215, 91)
   local crown = Instance.new("BillboardGui")
@@ -756,6 +758,12 @@ local function updateThreats(timestamp)
   overload = true
   state:SetAttribute("Overload", true)
   nextReinforcement = timestamp
+  local gate = activeMap.gates:FindFirstChild(requiredGate)
+  if gate and threats.count < Config.DroneCap then
+   local approach = requiredGate == "NORTH GATE" and Config.OverloadGuardApproach or -Config.OverloadGuardApproach
+   local home = gate.Position + Vector3.new(0, 5, approach)
+   spawnThreat(threats.count + 1, "Scout", nil, home)
+  end
   for player in pairs(active) do feedback:FireClient(player, "Overload") end
  end
  local greed = greedAt(timestamp)

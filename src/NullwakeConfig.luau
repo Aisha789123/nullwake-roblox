@@ -66,5 +66,6 @@ return table.freeze({
  GreedMaximumBonus = .5,
  OverloadAt = 120,
  OverloadReinforcementInterval = 15,
+ OverloadGuardApproach = 25,
  GateWarmup = 30,
 })
