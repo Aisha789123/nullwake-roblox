@@ -43,6 +43,7 @@ return table.freeze({
  DroneAttackDamage = 15,
  DroneAttackInterval = 2.4,
  DroneCargo = 10,
+ SupplyCargo = 4,
  DroneAmberCargo = 18,
  DroneAmberChance = .18,
  DroneCoreChance = .15,

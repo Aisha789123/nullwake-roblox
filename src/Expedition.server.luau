@@ -586,6 +586,7 @@ end
 
 local threats, threatFolder, nextReinforcement
 local spareDroneBeams = {}
+local roundSupply
 local function droneLine(from, to, warning)
  local distance = (to - from).Magnitude
  if distance < .05 or not threatFolder then return end
@@ -650,6 +651,44 @@ local function droneDrop(shooter, origin, cargo, minimumRarity)
  action.ObjectText = minimumRarity and "Extract to keep it" or ("+" .. cargo .. " cargo")
 end
 
+local function installRoundSupply()
+ local north = activeMap.gates:FindFirstChild("NORTH GATE")
+ if not north then return end
+ local direction = random:NextInteger(0, 1) == 1 and 1 or -1
+ local crate = Instance.new("Part")
+ crate.Name = "Supply Cache"
+ crate.Anchored, crate.CanCollide, crate.CanTouch = true, false, false
+ crate.Size = Vector3.new(3, 3, 3)
+ crate.Material = Enum.Material.Neon
+ crate.Color = Color3.fromRGB(100, 216, 203)
+ crate.Position = Vector3.new(north.Position.X + direction * 11, 2, north.Position.Z + 21)
+ crate.Parent = threatFolder
+ roundSupply = crate
+ local board = Instance.new("BillboardGui")
+ board.Size = UDim2.fromOffset(168, 30)
+ board.StudsOffsetWorldSpace = Vector3.new(0, 3, 0)
+ board.AlwaysOnTop = true
+ board.MaxDistance = 60
+ board.Parent = crate
+ local text = Instance.new("TextLabel")
+ text.Size = UDim2.fromScale(1, 1)
+ text.BackgroundColor3 = Color3.fromRGB(19, 34, 52)
+ text.TextColor3 = crate.Color
+ text.Font = Enum.Font.GothamBold
+ text.TextSize = 13
+ text.Text = "SHOOT FOR CARGO"
+ text.Parent = board
+end
+
+local function hitRoundSupply(part)
+ if not roundSupply or part ~= roundSupply then return false end
+ roundSupply = nil
+ local position = part.Position
+ part.Parent = nil
+ droneDrop(nil, position, Config.SupplyCargo)
+ return true
+end
+
 local function spawnThreat(index, role, offset)
  local warden = role == "Warden"
  local elite, swarmer = role == "Elite", role == "Swarmer"
@@ -693,6 +732,7 @@ local function startThreats(timestamp)
  threatFolder.Name = "Expedition Drones"
  threatFolder.Parent = world
  threats = Threats.new(random, droneLine, droneDrop)
+ installRoundSupply()
  for index = 1, Config.DroneInitialCount do spawnThreat(index, index == Config.DroneInitialCount and "Warden" or "Scout") end
  spawnThreat(Config.DroneInitialCount + 1, "Elite")
  nextReinforcement = timestamp + Config.DroneReinforcementInterval
@@ -1074,7 +1114,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
    Combat.dash(player, run, now())
   else
    local origin, impact, hit = Combat.fire(player, run, target, now(), function(shooter, part, damage)
-    return threats and threats:hit(shooter, part, damage)
+    return hitRoundSupply(part) or (threats and threats:hit(shooter, part, damage))
    end)
    if origin then feedback:FireAllClients("Blaster", origin, impact, player, hit) end
   end
@@ -1362,7 +1402,7 @@ local function endRound()
  state:SetAttribute("Overload", false)
  state:SetAttribute("Greed", 1)
  if threatFolder then threatFolder.Parent = nil end
- threatFolder, threats = nil, nil
+ threatFolder, threats, roundSupply = nil, nil, nil
  table.clear(spareDroneBeams)
  for player in pairs(active) do finish(player,"Window expired") end
  table.clear(signalChallenges)

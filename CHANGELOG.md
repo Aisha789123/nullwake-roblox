@@ -93,3 +93,4 @@ Larger touch targets, comfortable spacing and controller access to the Wisp Inde
 Added separate audio cues for drone defeat, Core pickup and hatch rarities, and an Overload loop.
 Drone warnings and shot effects reuse beam parts. Round cleanup releases the drone pool.
 Refreshed the player guide and current design, and added original Blaster and Wisp artwork.
+Each map offers a shootable supply cache along the safe approach while the first gate warms up.
