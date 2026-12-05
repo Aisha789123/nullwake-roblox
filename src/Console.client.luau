@@ -970,7 +970,8 @@ local function draw()
   local recovered = attr("TrainingStep") == 2
   timer.Text = "TRAINING DECK"
   inventory.Text = recovered and "2 / 2    PRACTICE EXTRACTION" or "1 / 2    RECOVER A SAMPLE"
-  alert.Text = recovered and "Hold Extract at the far terminal." or "Approach the cyan sample and hold Recover."
+  alert.Text = recovered and "Hold Extract at the far terminal."
+   or (attr("TrainingTargetHit") and "Nice shot. Recover the cyan sample." or "Shoot the amber target or recover the sample.")
  end
  if profileUnavailable then
   subtitle.Text = "PROFILE UNAVAILABLE"

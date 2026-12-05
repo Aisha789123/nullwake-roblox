@@ -1115,7 +1115,11 @@ launch.Triggered:Connect(function(player)
   if reason then setNotice(player, reason) end
  end
 end)
+local trainingCombat = setmetatable({}, {__mode = "k"})
 local function returnFromTraining(player, completed)
+ trainingCombat[player] = nil
+ attr(player, "TrainingTargetHit", nil)
+ attr(player, "DashReadyAt", nil)
  attr(player, "Status", "Lobby")
  attr(player, "TrainingStep", nil)
  if completed then attr(player, "Result", "Training complete") end
@@ -1138,6 +1142,28 @@ local function trainingPrompt(part, actionText, duration, callback)
 end
 
 local training = world:WaitForChild("Training")
+local practiceTarget = Instance.new("Part")
+practiceTarget.Name = "Practice Blaster Target"
+practiceTarget.Shape = Enum.PartType.Ball
+practiceTarget.Size = Vector3.one * 3
+practiceTarget.Position = Vector3.new(8, 4, -93)
+practiceTarget.Anchored, practiceTarget.CanCollide, practiceTarget.CanTouch = true, false, false
+practiceTarget.Material = Enum.Material.Neon
+practiceTarget.Color = Color3.fromRGB(255, 171, 106)
+practiceTarget.Parent = training
+local targetSign = Instance.new("BillboardGui")
+targetSign.Size = UDim2.fromOffset(144, 28)
+targetSign.StudsOffsetWorldSpace = Vector3.new(0, 2.8, 0)
+targetSign.MaxDistance = 35
+targetSign.Parent = practiceTarget
+local targetLabel = Instance.new("TextLabel")
+targetLabel.Size = UDim2.fromScale(1, 1)
+targetLabel.BackgroundColor3 = Color3.fromRGB(19, 34, 52)
+targetLabel.TextColor3 = practiceTarget.Color
+targetLabel.TextSize = 14
+targetLabel.Font = Enum.Font.GothamBold
+targetLabel.Text = "SHOOT TARGET"
+targetLabel.Parent = targetSign
 trainingPrompt(training["Practice sample"], "Recover", .35, function(player)
  if player:GetAttribute("NW_TrainingStep") == 1 then attr(player, "TrainingStep", 2) end
 end)
@@ -1147,6 +1173,20 @@ end)
 
 remote.OnServerEvent:Connect(function(player,action,target)
  if action == "FireBlaster" or action == "Dash" then
+  local practice = trainingCombat[player]
+  if practice and player:GetAttribute("NW_Status") == "Training" then
+   if action == "Dash" then
+    if Combat.dash(player, practice, now()) then attr(player, "DashReadyAt", practice.nextDashAt) end
+   else
+    local from, impact, hit = Combat.fire(player, practice, target, now(), function(_, part)
+     if part ~= practiceTarget then return false end
+     attr(player, "TrainingTargetHit", true)
+     return true
+    end)
+    if from then feedback:FireClient(player, "Blaster", from, impact, player, hit) end
+   end
+   return
+  end
   local run = active[player]
   if not run or downed[player] then return end
   if action == "Dash" then
@@ -1196,6 +1236,8 @@ remote.OnServerEvent:Connect(function(player,action,target)
    returnFromTraining(player, false)
   elseif status == "Lobby" then
    attr(player, "Result", nil)
+   trainingCombat[player] = {}
+   attr(player, "TrainingTargetHit", nil)
    attr(player, "TrainingStep", 1)
    attr(player, "Status", "Training")
    position(player, Vector3.new(0, 5, -81))

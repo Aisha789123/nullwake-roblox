@@ -26,7 +26,8 @@ local function dash(_, state)
 end
 
 local function update()
- local canPlay = player:GetAttribute("NW_Status") == "Expedition" and not player:GetAttribute("NW_DownedUntil")
+ local status = player:GetAttribute("NW_Status")
+ local canPlay = (status == "Expedition" or status == "Training") and not player:GetAttribute("NW_DownedUntil")
  if canPlay then
   Actions:BindAction("NullwakeFire", fire, true, Enum.UserInputType.MouseButton1, Enum.KeyCode.ButtonR2)
   Actions:SetTitle("NullwakeFire", "Fire")
@@ -68,7 +69,8 @@ game:GetService("RunService").RenderStepped:Connect(function()
  for _, operator in ipairs(Players:GetPlayers()) do
   local character = operator.Character
   local hand = character and (character:FindFirstChild("RightHand") or character:FindFirstChild("Right Arm"))
-  if not hand or operator:GetAttribute("NW_Status") ~= "Expedition" then
+  local status = operator:GetAttribute("NW_Status")
+  if not hand or (status ~= "Expedition" and status ~= "Training") then
    hideWeapon(operator)
   else
    local model = weapons[operator]
@@ -93,7 +95,8 @@ overlay.Parent = player:WaitForChild("PlayerGui")
 task.spawn(function()
  local previousTitle
  while script.Parent do
-  local inExpedition = player:GetAttribute("NW_Status") == "Expedition" and not player:GetAttribute("NW_DownedUntil")
+  local status = player:GetAttribute("NW_Status")
+  local inExpedition = (status == "Expedition" or status == "Training") and not player:GetAttribute("NW_DownedUntil")
   local dashButton = inExpedition and Actions:GetButton("NullwakeDash")
   if dashButton then
    local remaining = math.max(0, math.ceil((player:GetAttribute("NW_DashReadyAt") or 0) - workspace:GetServerTimeNow()))

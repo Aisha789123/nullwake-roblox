@@ -102,3 +102,4 @@ Overload places one reinforcement near the final exit, making late extraction an
 The touch Dash button counts down its actual server cooldown.
 Cache hits now announce the cargo and point to the named pickup.
 Damaged drones now show close-range health, so players know whether to finish a fight or leave.
+Training now offers an optional blaster target and a safe place to try Dash.
