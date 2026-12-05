@@ -78,11 +78,12 @@ local function visibleTarget(part, player, limit)
  if not hit or hit.Instance:IsDescendantOf(character) then return root, distance end
 end
 
-function Drones:update(timestamp, activePlayers, canAttack, harm)
+function Drones:update(timestamp, activePlayers, canAttack, harm, evade)
  for part, drone in pairs(self.drones) do
   if drone.target and timestamp >= drone.nextAttack then
    local target = drone.target
    local aim = drone.aim
+   local warningStarted = drone.nextAttack - Config.DroneWarningTime
    drone.target, drone.aim = nil, nil
    self.lineEffect(part.Position, aim, false)
    drone.nextAttack = timestamp + Config.DroneAttackInterval
@@ -90,6 +91,8 @@ function Drones:update(timestamp, activePlayers, canAttack, harm)
     local root = visibleTarget(part, target, Config.DroneAttackRange)
     if root and (root.Position - aim).Magnitude <= Config.DroneAimRadius then
      harm(target, Config.DroneAttackDamage)
+    elseif root and evade then
+     evade(target, warningStarted)
     end
    end
   elseif not drone.target and timestamp >= drone.nextAttack then

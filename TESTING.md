@@ -148,3 +148,4 @@ Iteration 7 Solo: both Galaxy A06 baseline routes extracted. The proposed reticl
 Iteration 8 Solo: each cache displayed CACHE OPEN / RECOVER 4 CARGO and dropped a distinct supply pickup. Both natural early routes recovered and extracted the four cargo.
 Iteration 9 recovered after interruption: both earlier Solo Elite defeats produced a Rare-or-better Core. Short Solo rerun confirmed no bar before a hit and a 155/180 bar after the first real shot. Studio/source exact.
 Iteration 10 Solo: practice shot hit, dash worked, sample and practice extraction finished without extra credits or stale combat state. The same session then banked a supply cache in a clean Meridian run and a clean Glacier run.
+Iteration 11 Solo: isolated real drone warnings in fresh Meridian and Glacier rounds triggered Dash. LASER DODGED appeared once per dash, the laser still fired and the operator took no damage. Both rounds reached extraction.

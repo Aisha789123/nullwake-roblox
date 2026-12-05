@@ -795,6 +795,12 @@ local function updateThreats(timestamp)
   return humanoid and humanoid.Health > 0 and not downed[player]
  end, function(player, damage)
   applyHazardDamage(player, player.Character:FindFirstChildOfClass("Humanoid"), damage)
+ end, function(player, warningStarted)
+  local run = active[player]
+  if not run or not run.nextDashAt or run.nextDashAt - Config.DashCooldown < warningStarted then return end
+  if run.lastEvadeDash == run.nextDashAt then return end
+  run.lastEvadeDash = run.nextDashAt
+  feedback:FireClient(player, "DroneEvade")
  end)
 end
 

@@ -345,6 +345,8 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
   if synchronized < total then
    announce(string.format("RELAY SYNCED  /  %d LEFT", total - synchronized), cyan)
   end
+ elseif kind == "DroneEvade" then
+  announce("LASER DODGED", cyan)
  elseif kind == "DroneCombo" then
   announce("x" .. value .. "  DRONE COMBO", cyan)
  elseif kind == "VaultOpened" then
