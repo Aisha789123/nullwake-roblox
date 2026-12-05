@@ -105,3 +105,4 @@ Damaged drones now show close-range health, so players know whether to finish a 
 Training now offers an optional blaster target and a safe place to try Dash.
 The HUD now confirms when a timed dash evades a drone laser.
 Nearby Wisp Cores now get a readable marker without overriding the late extraction priority.
+The expedition HUD previews the Greed-adjusted cargo value once a bonus is available.

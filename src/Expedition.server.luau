@@ -314,7 +314,7 @@ local function finish(player,reason,gateName)
  active[player]=nil
  local contractCompleted = Config.LegacyAmberContractsEnabled and reason == "Extracted" and gateName == requiredGate and run.rare >= RARE_TARGET
  local score = reason == "Extracted" and run.score or 0
- local greedBonus = math.floor(score * (greedAt(now()) - 1) + .00001)
+ local greedBonus = Config.GreedBonus(score, greedAt(now()))
  score += greedBonus
  attr(player, "GreedBonus", greedBonus)
  if contractCompleted then score += CONTRACT_BONUS end

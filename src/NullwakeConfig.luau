@@ -64,6 +64,9 @@ return table.freeze({
  LegacyVaultTimingEnabled = false,
  RoundDuration = 180,
  GreedMaximumBonus = .5,
+ GreedBonus = function(cargo, multiplier)
+  return math.floor(cargo * (multiplier - 1) + .00001)
+ end,
  OverloadAt = 120,
  OverloadReinforcementInterval = 15,
  OverloadGuardApproach = 25,

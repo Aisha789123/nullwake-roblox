@@ -874,7 +874,10 @@ local function draw()
   timer.Text = string.format("%s   ×%.2f%s", clock, greed, gates and "" or ("   GATE " .. gateWait .. "s"))
   greedTrack.Visible = true
   greedFill.Size = UDim2.fromScale(math.clamp((greed - 1) / Config.GreedMaximumBonus, 0, 1), 1)
-  inventory.Text = "CARGO  " .. (attr("Cargo") or 0) .. "    /    WISPS  " .. (attr("CarriedWisps") or 0)
+  local cargo = attr("Cargo") or 0
+  local bonus = Config.GreedBonus(cargo, greed)
+  local quote = bonus > 0 and ("  →  " .. (cargo + bonus)) or ""
+  inventory.Text = "CARGO  " .. cargo .. quote .. "    /    WISPS  " .. (attr("CarriedWisps") or 0)
   if downedUntil then
    alert.Text = "Stay still. A teammate can revive you."
   elseif closingNotice then
