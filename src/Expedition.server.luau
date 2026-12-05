@@ -910,21 +910,37 @@ local function openVault()
  for player in pairs(active) do feedback:FireClient(player, "VaultOpened") end
 end
 
+local function synchronizeRelay(player, part, interaction, map)
+ if not interaction.Enabled then return end
+ interaction.Enabled = false
+ local run = active[player]
+ run.relays = (run.relays or 0) + 1
+ part.Color = Color3.fromRGB(67, 242, 226)
+ part:SetAttribute("Synchronized", true)
+ feedback:FireClient(player, "Synchronized")
+ relayCount += 1
+ if relayCount == #relays and (map ~= maps[1] or now() >= vaultReadyAt) then openVault() end
+ publish()
+end
+
+local function hitRelay(player, part)
+ local interaction = switches and switches[part]
+ if not interaction or not interaction.Enabled then return false end
+ local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+ if not root or (root.Position - part.Position).Magnitude > Config.RelayShotRange then return false end
+ local charges = (part:GetAttribute("ShotCharges") or 0) + 1
+ part:SetAttribute("ShotCharges", charges)
+ if charges == Config.RelayShots then synchronizeRelay(player, part, interaction, activeMap) end
+ return true
+end
+
 local function installRelays(map)
  map.switches = {}
  map.relayHomes = {}
  for _, part in ipairs(map.relays) do
   map.relayHomes[part] = part.CFrame
- local p=prompt(part,"Synchronize",1.5,function(player,interaction)
-  interaction.Enabled=false
-  local run = active[player]
-  run.relays = (run.relays or 0) + 1
-  part.Color=Color3.fromRGB(67,242,226)
-  part:SetAttribute("Synchronized", true)
-  feedback:FireClient(player, "Synchronized")
-  relayCount+=1
-  if relayCount == #relays and (map ~= maps[1] or now() >= vaultReadyAt) then openVault() end
-  publish()
+  local p = prompt(part, "Synchronize", 1.5, function(player, interaction)
+   synchronizeRelay(player, part, interaction, map)
   end, nil, map)
   p.Enabled = false
   if map == maps[2] then
@@ -1114,7 +1130,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
    Combat.dash(player, run, now())
   else
    local origin, impact, hit = Combat.fire(player, run, target, now(), function(shooter, part, damage)
-    return hitRoundSupply(part) or (threats and threats:hit(shooter, part, damage))
+    return hitRoundSupply(part) or hitRelay(shooter, part) or (threats and threats:hit(shooter, part, damage))
    end)
    if origin then feedback:FireAllClients("Blaster", origin, impact, player, hit) end
   end
@@ -1312,6 +1328,7 @@ local function begin(teams)
   end
   item.Color=Color3.fromRGB(255,182,82)
   item:SetAttribute("Synchronized", false)
+  item:SetAttribute("ShotCharges", 0)
   p.Enabled=true
  end
  if activeMap.name == "Meridian Array" then

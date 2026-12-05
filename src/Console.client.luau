@@ -393,7 +393,8 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
   if relays and not state:GetAttribute("VaultOpen") and relayCount < relayTarget then
    for _, relay in ipairs(relays:GetChildren()) do
     if relay:IsA("BasePart") and relay:GetAttribute("Synchronized") ~= true then
-     wanted[relay] = {"SYNC RELAY", relayColor}
+     local remaining = Config.RelayShots - (relay:GetAttribute("ShotCharges") or 0)
+     wanted[relay] = {"RELAY / SHOOT ×" .. math.max(1, remaining), relayColor}
     end
    end
   elseif salvage then

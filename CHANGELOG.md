@@ -95,3 +95,4 @@ Drone warnings and shot effects reuse beam parts. Round cleanup releases the dro
 Refreshed the player guide and current design, and added original Blaster and Wisp artwork.
 Each map offers a shootable supply cache along the safe approach while the first gate warms up.
 The HUD shows the first gate countdown and points out the optional nearby shootable cache.
+Relays can be synchronized up close or charged from a clear line of sight with two shots.
