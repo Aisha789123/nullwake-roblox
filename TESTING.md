@@ -152,3 +152,4 @@ Iteration 11 Solo: isolated real drone warnings in fresh Meridian and Glacier ro
 Iteration 12 Solo: both natural vault runs initially showed no Core marker. After the change, each map showed exactly one nearby Core marker, and both Cores were recovered and extracted after walking and synchronizing all three relays.
 Iteration 13 Solo: both natural starter-plus-cache runs displayed 12 cargo → 13 at the gate and banked exactly 13. The HUD uses the same Greed bonus calculation as extraction.
 Iteration 14 Solo: locked Frostline, Wisp Prism and Mint Circuit reported the specific level, Index and credit requirements. Ember charged once across repeat selection; both maps then extracted normally.
+Iteration 15 Solo: locked Common and Rare entries showed different discovery paths. A true Elite Core from each map was banked; the Index advanced from 0/20 to 1/20 and then 2/20, revealing the acquired entries.

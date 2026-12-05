@@ -107,3 +107,4 @@ The HUD now confirms when a timed dash evades a drone laser.
 Nearby Wisp Cores now get a readable marker without overriding the late extraction priority.
 The expedition HUD previews the Greed-adjusted cargo value once a bonus is available.
 The Locker now explains a locked skin or confirms the equipped one.
+Undiscovered Index entries now give a short hint about where to find their Cores.

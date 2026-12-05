@@ -120,7 +120,8 @@ local function drawIndex()
     tile.Text ..= " · Shiny ×" .. shiny
    end
   else
-   tile.Text = "???\n" .. Wisps.rarityNames[info.rarity]
+   local lead = info.rarity < 3 and "Scout or Swarmer" or "Vault or Elite"
+   tile.Text = "??? · " .. Wisps.rarityNames[info.rarity] .. "\n" .. lead
   end
  end
  indexed.Text = string.format("WISP INDEX  %d/%d  ·  SHINY %d", discovered, #Wisps.species, shinySpecies)
