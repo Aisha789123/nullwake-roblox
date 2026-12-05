@@ -151,3 +151,4 @@ Iteration 10 Solo: practice shot hit, dash worked, sample and practice extractio
 Iteration 11 Solo: isolated real drone warnings in fresh Meridian and Glacier rounds triggered Dash. LASER DODGED appeared once per dash, the laser still fired and the operator took no damage. Both rounds reached extraction.
 Iteration 12 Solo: both natural vault runs initially showed no Core marker. After the change, each map showed exactly one nearby Core marker, and both Cores were recovered and extracted after walking and synchronizing all three relays.
 Iteration 13 Solo: both natural starter-plus-cache runs displayed 12 cargo → 13 at the gate and banked exactly 13. The HUD uses the same Greed bonus calculation as extraction.
+Iteration 14 Solo: locked Frostline, Wisp Prism and Mint Circuit reported the specific level, Index and credit requirements. Ember charged once across repeat selection; both maps then extracted normally.

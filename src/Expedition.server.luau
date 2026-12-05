@@ -1253,14 +1253,28 @@ remote.OnServerEvent:Connect(function(player,action,target)
  elseif action == "SelectSkin" and player:GetAttribute("NW_Status") == "Lobby" then
   for _, skin in ipairs(Config.BlasterSkins) do
    if skin.id == target then
-    local unlocked = skin.cost or (skin.level and 1 + math.floor(profile.xp / 100) >= skin.level)
-    if skin.index then
-     unlocked = true
+    local requirement
+    if skin.cost and not profile.owned["skin:" .. skin.id] and profile.credits < skin.cost then
+     requirement = "Need " .. (skin.cost - profile.credits) .. " more credits."
+    elseif skin.level and 1 + math.floor(profile.xp / 100) < skin.level then
+     requirement = "Unlocks at level " .. skin.level .. "."
+    elseif skin.index then
      for _, info in ipairs(Wisps.species) do
-      if not profile.wispProgress.wisps[info.id] and not profile.wispProgress.wisps[info.id .. ":shiny"] then unlocked = false; break end
+      if not profile.wispProgress.wisps[info.id] and not profile.wispProgress.wisps[info.id .. ":shiny"] then
+       requirement = "Discover all " .. #Wisps.species .. " Wisp species."
+       break
+      end
      end
     end
-    if unlocked then Profiles.change(player, {kind = "skinSelect", id = skin.id, cost = skin.cost}); sendProfile(player) end
+    if requirement then
+     feedback:FireClient(player, "SkinNotice", requirement)
+    else
+     if profile.blasterSkin ~= skin.id then
+      Profiles.change(player, {kind = "skinSelect", id = skin.id, cost = skin.cost})
+      sendProfile(player)
+     end
+     feedback:FireClient(player, "SkinNotice", skin.name .. " equipped.")
+    end
     break
    end
   end
