@@ -90,6 +90,22 @@ local overlay = Instance.new("ScreenGui")
 overlay.Name = "NullwakeBlaster"
 overlay.ResetOnSpawn = false
 overlay.Parent = player:WaitForChild("PlayerGui")
+task.spawn(function()
+ local previousTitle
+ while script.Parent do
+  local inExpedition = player:GetAttribute("NW_Status") == "Expedition" and not player:GetAttribute("NW_DownedUntil")
+  local dashButton = inExpedition and Actions:GetButton("NullwakeDash")
+  if dashButton then
+   local remaining = math.max(0, math.ceil((player:GetAttribute("NW_DashReadyAt") or 0) - workspace:GetServerTimeNow()))
+   local title = remaining > 0 and ("Dash " .. remaining) or "Dash"
+   if title ~= previousTitle then Actions:SetTitle("NullwakeDash", title); previousTitle = title end
+  else
+   previousTitle = nil
+  end
+  task.wait(.12)
+ end
+end)
+
 local marker = Instance.new("TextLabel")
 marker.Name = "HitMarker"
 marker.Size = UDim2.fromOffset(48, 48)

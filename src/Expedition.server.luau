@@ -337,6 +337,7 @@ local function finish(player,reason,gateName)
   recentBank[player] = receipt
  end
  attr(player, "CarriedWisps", 0)
+ attr(player, "DashReadyAt", nil)
  if reason == "Extracted" and credited and next(run.wisps) then
   feedback:FireClient(player, "WispHatch", run.wisps)
   for key in pairs(run.wisps) do
@@ -1147,7 +1148,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
   local run = active[player]
   if not run or downed[player] then return end
   if action == "Dash" then
-   Combat.dash(player, run, now())
+   if Combat.dash(player, run, now()) then attr(player, "DashReadyAt", run.nextDashAt) end
   else
    local origin, impact, hit = Combat.fire(player, run, target, now(), function(shooter, part, damage)
     return hitRoundSupply(part) or hitRelay(shooter, part) or (threats and threats:hit(shooter, part, damage))
