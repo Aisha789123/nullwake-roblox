@@ -622,7 +622,7 @@ local function droneLine(from, to, warning)
  end)
 end
 
-local function droneDrop(shooter, origin, cargo, minimumRarity)
+local function droneDrop(shooter, origin, cargo, minimumRarity, fromSupply)
  if shooter then
   feedback:FireClient(shooter, "DroneDown")
   local run = active[shooter]
@@ -639,7 +639,7 @@ local function droneDrop(shooter, origin, cargo, minimumRarity)
   sendProfile(shooter)
  end
  local pickup = Instance.new("Part")
- pickup.Name = minimumRarity and "Wisp Core" or "Drone salvage"
+ pickup.Name = fromSupply and "Supply cargo" or (minimumRarity and "Wisp Core" or "Drone salvage")
  pickup.Anchored, pickup.CanCollide, pickup.CanTouch = true, false, false
  pickup.Material = Enum.Material.Neon
  pickup.Color = minimumRarity and Color3.fromRGB(209, 146, 255) or (cargo == Config.DroneAmberCargo and rareColor or commonColor)
@@ -662,6 +662,7 @@ local function droneDrop(shooter, origin, cargo, minimumRarity)
   pickup.Parent = nil
  end, nil, activeMap)
  action.ObjectText = minimumRarity and "Extract to keep it" or ("+" .. cargo .. " cargo")
+ if fromSupply then pickup:SetAttribute("SupplyDrop", true) end
 end
 
 local function installRoundSupply()
@@ -693,12 +694,13 @@ local function installRoundSupply()
  text.Parent = board
 end
 
-local function hitRoundSupply(part)
+local function hitRoundSupply(player, part)
  if not roundSupply or part ~= roundSupply then return false end
  roundSupply = nil
  local position = part.Position
  part.Parent = nil
- droneDrop(nil, position, Config.SupplyCargo)
+ droneDrop(nil, position, Config.SupplyCargo, nil, true)
+ feedback:FireClient(player, "SupplyBreak", Config.SupplyCargo, position)
  return true
 end
 
@@ -1151,7 +1153,7 @@ remote.OnServerEvent:Connect(function(player,action,target)
    if Combat.dash(player, run, now()) then attr(player, "DashReadyAt", run.nextDashAt) end
   else
    local origin, impact, hit = Combat.fire(player, run, target, now(), function(shooter, part, damage)
-    return hitRoundSupply(part) or hitRelay(shooter, part) or (threats and threats:hit(shooter, part, damage))
+    return hitRoundSupply(shooter, part) or hitRelay(shooter, part) or (threats and threats:hit(shooter, part, damage))
    end)
    if origin then feedback:FireAllClients("Blaster", origin, impact, player, hit) end
   end

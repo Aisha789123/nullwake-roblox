@@ -100,3 +100,4 @@ Results keep secured Wisp names and lost Core counts visible after the hatch ban
 Relay sync now shows how many are left and the objective keeps the count visible while the vault is locked.
 Overload places one reinforcement near the final exit, making late extraction an active decision.
 The touch Dash button counts down its actual server cooldown.
+Cache hits now announce the cargo and point to the named pickup.

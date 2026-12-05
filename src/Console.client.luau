@@ -323,7 +323,7 @@ overloadAlarm.PlaybackSpeed = Config.AlarmPitch
 overloadAlarm.Volume = .18
 overloadAlarm.Looped = true
 overloadAlarm.Parent = SoundService
-local chimeSpeed = {Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08,
+local chimeSpeed = {Cargo = 1.24, Synchronized = .92, VaultOpened = .82, Relic = 1.08, SupplyBreak = 1.02,
  Extracted = Config.ExtractPitch, DroneDown = Config.DroneDownPitch}
 feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  local speed = chimeSpeed[kind]
@@ -335,6 +335,8 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
  if kind == "Cargo" or kind == "Relic" then
   showCargo(value, position)
   if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
+ elseif kind == "SupplyBreak" then
+  announce("CACHE OPEN  /  RECOVER " .. value .. " CARGO", cyan)
  elseif kind == "Overload" then
   announce("OVERLOAD  /  DRONES GUARD THE FINAL GATE", Color3.fromRGB(255, 105, 105))
  elseif kind == "Synchronized" then
@@ -469,6 +471,10 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  if active and root and not gatesOpen then
   local field = world:FindFirstChild("Expedition Drones")
   local crate = field and field:FindFirstChild("Supply Cache")
+  local drop = field and field:FindFirstChild("Supply cargo")
+  if drop and (drop.Position - root.Position).Magnitude <= 42 then
+   wanted[drop] = {"RECOVER SUPPLY CARGO", cyan, -2}
+  end
   if crate and (crate.Position - root.Position).Magnitude <= 42 then
    supply = crate
    wanted[crate] = {"SHOOT SUPPLY CACHE", cyan, -.5}
