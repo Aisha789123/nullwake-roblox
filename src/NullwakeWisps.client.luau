@@ -137,6 +137,9 @@ chime.Volume = .32
 chime.Parent = gui
 
 local function redraw()
+ local selected = GuiService.SelectedObject
+ local selectedName = selected and selected:IsDescendantOf(grid) and selected.Name
+ open.NextSelectionRight = nil
  for _, child in grid:GetChildren() do
   if child:IsA("GuiObject") then child.Parent = nil end
  end
@@ -155,19 +158,39 @@ local function redraw()
    local equipped = player:GetAttribute("NW_EquippedWisp") == key
    local text = (shiny and "Shiny " or "") .. info.name .. " ×" .. collection[key]
    local tile = label("TextButton", text .. "\n" .. (equipped and "Equipped" or Wisps.rarityNames[info.rarity]), UDim2.new(), UDim2.new(), grid)
+   tile.Name = "Equip_" .. key
    tile.TextColor3 = Wisps.rarityColor(info.rarity)
+   if not open.NextSelectionRight then
+    open.NextSelectionRight = tile
+    tile.NextSelectionUp = open
+   end
    local current = stars[key] or 0
    if current > 0 then tile.Text ..= "  " .. string.rep("★", current) end
    tile.Activated:Connect(function() remote:FireServer("EquipWisp", key) end)
    if collection[key] >= 3 and current < 3 then
     local fuse = label("TextButton", "Fuse 3 " .. info.name .. "\nEarn ★", UDim2.new(), UDim2.new(), grid)
+    fuse.Name = "Fuse_" .. key
+    tile.NextSelectionRight = fuse
+    fuse.NextSelectionLeft = tile
     fuse.Activated:Connect(function()
      remote:FireServer("FuseWisp", {id = key, stars = current})
     end)
    end
   end
  end
+ if Input.GamepadEnabled and selectedName then
+  GuiService.SelectedObject = grid:FindFirstChild(selectedName) or open.NextSelectionRight or open
+ end
 end
+
+grid:GetPropertyChangedSignal("Visible"):Connect(function()
+ if grid.Visible then
+  redraw()
+  if Input.GamepadEnabled then GuiService.SelectedObject = open.NextSelectionRight or open end
+ else
+  open.NextSelectionRight = nil
+ end
+end)
 
 local function status()
  local state = player:GetAttribute("NW_Status")
@@ -186,7 +209,6 @@ open.Activated:Connect(function()
  dailyPanel.Visible = false
  indexPanel.Visible = false
  grid.Visible = not grid.Visible
- if grid.Visible then redraw() end
 end)
 dailyButton.Activated:Connect(function()
  grid.Visible = false

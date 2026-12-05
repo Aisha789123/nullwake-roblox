@@ -155,3 +155,4 @@ Iteration 14 Solo: locked Frostline, Wisp Prism and Mint Circuit reported the sp
 Iteration 15 Solo: locked Common and Rare entries showed different discovery paths. A true Elite Core from each map was banked; the Index advanced from 0/20 to 1/20 and then 2/20, revealing the acquired entries.
 Iteration 16 Solo: Xbox emulation confirmed explicit Play and collection focus links, the lobby B-back binding and expedition B-dash. Meridian and Glacier both recovered and banked a supply cache. Studio emulation returned to default.
 Iteration 17 Solo: prior Scout drops had no Scan marker on either map. With the change both real Scout defeats produced a DROPPED SALVAGE marker; both drops were recovered and banked after normal travel.
+Iteration 18 Solo: Xbox layout fixture linked Wisps to Equip and Fuse, and restored a valid row after the starred tile redraw. Closing removed the stale link. Both maps then banked a supply cache in Xbox emulation.
