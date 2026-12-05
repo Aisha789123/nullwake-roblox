@@ -469,9 +469,23 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  end
  local character = player.Character
  local root = character and character:FindFirstChild("HumanoidRootPart")
+ local field = active and root and world:FindFirstChild("Expedition Drones")
+ if field then
+  local closest, distance = nil, 65
+  for _, drop in ipairs(field:GetChildren()) do
+   if drop:IsA("BasePart") and drop.Name == "Wisp Core" then
+    local gap = (drop.Position - root.Position).Magnitude
+    if gap < distance then closest, distance = drop, gap end
+   end
+  end
+  if closest then
+   local carrying = (player:GetAttribute("NW_CarriedWisps") or 0) > 0
+   local secondsLeft = (state:GetAttribute("Ends") or 0) - workspace:GetServerTimeNow()
+   wanted[closest] = {"WISP CORE / RECOVER", violet, (carrying or secondsLeft <= 25) and 2 or -.75}
+  end
+ end
  local supply
  if active and root and not gatesOpen then
-  local field = world:FindFirstChild("Expedition Drones")
   local crate = field and field:FindFirstChild("Supply Cache")
   local drop = field and field:FindFirstChild("Supply cargo")
   if drop and (drop.Position - root.Position).Magnitude <= 42 then
@@ -883,7 +897,7 @@ local function draw()
   elseif (attr("CarriedWisps") or 0) > 0 then
    alert.Text = "Extract to keep your Wisp."
   elseif vaultOpen then
-   alert.Text = "Open vault. Grab a Core or extract."
+   alert.Text = routeHint and routeHint:find("WISP CORE", 1, true) and routeHint or "Open vault. Grab a Core or extract."
   elseif (attr("Cargo") or 0) == 0 then
    alert.Text = routeHint or "Grab loot."
   elseif gates then
