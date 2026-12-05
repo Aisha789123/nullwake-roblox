@@ -458,6 +458,15 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  end
  local character = player.Character
  local root = character and character:FindFirstChild("HumanoidRootPart")
+ local supply
+ if active and root and not gatesOpen then
+  local field = world:FindFirstChild("Expedition Drones")
+  local crate = field and field:FindFirstChild("Supply Cache")
+  if crate and (crate.Position - root.Position).Magnitude <= 42 then
+   supply = crate
+   wanted[crate] = {"SHOOT SUPPLY CACHE", cyan, -.5}
+  end
+ end
  local starter
  if active and root and map and (player:GetAttribute("NW_Cargo") or 0) == 0 then
   local salvage = map:FindFirstChild("Salvage")
@@ -532,10 +541,11 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
     local offset = camera.CFrame:PointToObjectSpace(best.Position)
     local direction = offset.X < 0 and "← TURN LEFT" or "TURN RIGHT →"
     if screen.Z <= 0 and math.abs(offset.X) < 10 then direction = "TURN AROUND" end
-    return direction .. "  /  " .. wanted[best][1]
+    return direction .. "  /  " .. wanted[best][1], supply ~= nil
    end
   end
  end
+ return nil, supply ~= nil
 end
 local resultShade = Instance.new("Frame")
 resultShade.Size = UDim2.fromScale(1, 1)
@@ -755,7 +765,7 @@ local function draw()
  elseif not gates then
   objective = "Open gates secure cargo. While you wait, you can synchronize relays."
  end
- local routeHint = updateWaypoints(active and not downedUntil, gates, preferExtraction)
+ local routeHint, nearbySupply = updateWaypoints(active and not downedUntil, gates, preferExtraction)
  if downedUntil then
   alert.Text = string.format("DOWNED  /  TEAMMATE CAN REVIVE IN %ds",
    math.max(0, math.ceil(downedUntil - workspace:GetServerTimeNow())))
@@ -820,7 +830,8 @@ local function draw()
  greedTrack.Visible = false
  if active then
   local greed = state:GetAttribute("Greed") or 1
-  timer.Text = string.format("%s    ×%.2f", clock, greed)
+  local gateWait = math.max(0, math.ceil((state:GetAttribute("GateOpensAt") or 0) - workspace:GetServerTimeNow()))
+  timer.Text = string.format("%s   ×%.2f%s", clock, greed, gates and "" or ("   GATE " .. gateWait .. "s"))
   greedTrack.Visible = true
   greedFill.Size = UDim2.fromScale(math.clamp((greed - 1) / Config.GreedMaximumBonus, 0, 1), 1)
   inventory.Text = "CARGO  " .. (attr("Cargo") or 0) .. "    /    WISPS  " .. (attr("CarriedWisps") or 0)
@@ -839,7 +850,10 @@ local function draw()
    local step = math.floor(tipTime * 3 / Config.FirstTipsDuration)
    local inputTip = UserInputService.TouchEnabled and "Tap Fire to shoot."
     or (UserInputService.GamepadEnabled and "Press RT to shoot." or "Click to shoot.")
-   alert.Text = ({inputTip, "Grab loot.", "Extract to keep it."})[step + 1]
+   local shootingTip = nearbySupply and (routeHint and routeHint:find("SUPPLY CACHE", 1, true) and routeHint or inputTip .. " Try the cache.") or inputTip
+   alert.Text = ({shootingTip, "Grab loot.", "Extract to keep it."})[step + 1]
+  elseif nearbySupply then
+   alert.Text = "Shoot the supply cache before the gate opens."
   elseif (attr("CarriedWisps") or 0) > 0 then
    alert.Text = "Extract to keep your Wisp."
   elseif vaultOpen then
