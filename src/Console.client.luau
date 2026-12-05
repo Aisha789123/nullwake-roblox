@@ -337,6 +337,12 @@ feedback.OnClientEvent:Connect(function(kind, value, position, artifactName)
   if kind == "Relic" and artifactName then announce(artifactName .. " recovered · Extract to keep it", violet) end
  elseif kind == "Overload" then
   announce("OVERLOAD  /  MORE DRONES", Color3.fromRGB(255, 105, 105))
+ elseif kind == "Synchronized" then
+  local total = state:GetAttribute("RelayTarget") or 3
+  local synchronized = value or state:GetAttribute("Relays") or 0
+  if synchronized < total then
+   announce(string.format("RELAY SYNCED  /  %d LEFT", total - synchronized), cyan)
+  end
  elseif kind == "DroneCombo" then
   announce("x" .. value .. "  DRONE COMBO", cyan)
  elseif kind == "VaultOpened" then
@@ -873,9 +879,9 @@ local function draw()
   elseif (attr("Cargo") or 0) == 0 then
    alert.Text = routeHint or "Grab loot."
   elseif gates then
-   alert.Text = "Extract or sync the relays."
+   alert.Text = string.format("Extract or sync %d more relays.", math.max(1, (state:GetAttribute("RelayTarget") or 3) - relayCount))
   else
-   alert.Text = "Sync the relays to open the vault."
+   alert.Text = string.format("Sync %d more relays to open the vault.", math.max(1, (state:GetAttribute("RelayTarget") or 3) - relayCount))
   end
  end
  if pendingRequest and os.clock() >= pendingUntil then

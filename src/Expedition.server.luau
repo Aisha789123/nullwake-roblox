@@ -929,8 +929,8 @@ local function synchronizeRelay(player, part, interaction, map)
  run.relays = (run.relays or 0) + 1
  part.Color = Color3.fromRGB(67, 242, 226)
  part:SetAttribute("Synchronized", true)
- feedback:FireClient(player, "Synchronized")
  relayCount += 1
+ for operator in pairs(active) do feedback:FireClient(operator, "Synchronized", relayCount) end
  if relayCount == #relays and (map ~= maps[1] or now() >= vaultReadyAt) then openVault() end
  publish()
 end
