@@ -10,10 +10,38 @@ function Drones:add(part, role)
  if self.count >= Config.DroneCap or self.drones[part] then return false end
  local health = role == "Warden" and Config.WardenHealth or role == "Elite" and Config.EliteHealth
   or role == "Swarmer" and Config.SwarmerHealth or Config.ScoutHealth
- self.drones[part] = {health = health, role = role, nextAttack = 0}
+ self.drones[part] = {health = health, maxHealth = health, role = role, nextAttack = 0}
  self.count += 1
  part:SetAttribute("Health", health)
  return true
+end
+
+local function showDamage(part, drone)
+ local fill = drone.damageFill
+ if not fill then
+  local display = Instance.new("BillboardGui")
+  display.Name = "DamageMeter"
+  display.Adornee = part
+  display.AlwaysOnTop = true
+  display.MaxDistance = 65
+  display.Size = UDim2.fromOffset(48, 7)
+  display.StudsOffsetWorldSpace = Vector3.new(0, part.Size.Y * .5 + .55, 0)
+  display.Parent = part
+  local track = Instance.new("Frame")
+  track.Name = "Track"
+  track.BorderSizePixel = 0
+  track.BackgroundColor3 = Color3.fromRGB(16, 25, 39)
+  track.Size = UDim2.fromScale(1, 1)
+  track.Parent = display
+  fill = Instance.new("Frame")
+  fill.Name = "Fill"
+  fill.BorderSizePixel = 0
+  fill.Parent = track
+  drone.damageFill = fill
+ end
+ local fraction = drone.health / drone.maxHealth
+ fill.Size = UDim2.fromScale(fraction, 1)
+ fill.BackgroundColor3 = fraction <= .3 and Color3.fromRGB(255, 104, 104) or Color3.fromRGB(255, 205, 97)
 end
 
 function Drones:hit(player, part, damage)
@@ -21,6 +49,7 @@ function Drones:hit(player, part, damage)
  if not drone or not part.Parent then return false end
  drone.health = math.max(0, drone.health - damage)
  part:SetAttribute("Health", drone.health)
+ if drone.health > 0 then showDamage(part, drone) end
  if drone.health == 0 then
   local origin = part.Position
   self.drones[part] = nil

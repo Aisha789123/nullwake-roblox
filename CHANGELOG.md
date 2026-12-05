@@ -101,3 +101,4 @@ Relay sync now shows how many are left and the objective keeps the count visible
 Overload places one reinforcement near the final exit, making late extraction an active decision.
 The touch Dash button counts down its actual server cooldown.
 Cache hits now announce the cargo and point to the named pickup.
+Damaged drones now show close-range health, so players know whether to finish a fight or leave.
