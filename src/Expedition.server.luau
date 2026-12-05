@@ -360,6 +360,18 @@ local function finish(player,reason,gateName)
  attr(player, "ResultMode", matchMode)
  attr(player, "ResultCargo", run.score)
  attr(player, "ResultArtifactCount", run.artifacts)
+ local wispNames, wispCount = {}, 0
+ for key, quantity in pairs(run.wisps) do
+  local info, shiny = Wisps.describe(key)
+  if info then
+   wispCount += quantity
+   table.insert(wispNames, (shiny and "Shiny " or "") .. info.name .. (quantity > 1 and (" ×" .. quantity) or ""))
+  end
+ end
+ table.sort(wispNames)
+ local extra = #wispNames > 3 and (" +" .. (#wispNames - 3) .. " more") or ""
+ attr(player, "ResultWispCount", wispCount)
+ attr(player, "ResultWispNames", banked and (table.concat(wispNames, " · ", 1, math.min(3, #wispNames)) .. extra) or nil)
  attr(player, "ResultRelays", run.relays or 0)
  attr(player, "ResultRevives", run.revives or 0)
  for _, artifactId in ipairs({"phaseLens", "signalArchive", "fluxCompass"}) do
@@ -1359,10 +1371,11 @@ local function begin(teams)
     joinedExpedition[player] = true
     attr(player, "Status", "Expedition")
     attr(player, "Cargo", 0)
-    for _, key in ipairs({"Banked", "GreedBonus", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultRelays",
+    for _, key in ipairs({"Banked", "GreedBonus", "ContractBonus", "SignalBonus", "ResultCargo", "ResultArtifactCount", "ResultWispCount", "ResultRelays",
      "Result_phaseLens", "Result_signalArchive", "Result_fluxCompass", "ResultRevives", "DailyBonus"}) do
      attr(player, key, 0)
     end
+    attr(player, "ResultWispNames", nil)
     attr(player, "ResultMap", nil)
     attr(player, "ResultMode", nil)
     position(player, activeMap.spawn + Vector3.new((spawnIndex % 8 - 3.5) * 5, 0, math.floor(spawnIndex / 8) * 5))

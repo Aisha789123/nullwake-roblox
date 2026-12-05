@@ -574,6 +574,8 @@ local resultHeader = label(resultDetails, "", 12, 21, 12, violet, true)
 local summary = label(resultDetails, "", 32, 38, 27, cyan, true)
 local cargoResult = label(resultDetails, "", 77, 34, 16, white, true)
 local artifactResult = label(resultDetails, "", 111, 44, 15, white, true)
+local wispResult = label(resultDetails, "", 156, 42, 14, violet, true)
+wispResult.Name = "WispResult"
 local earnings = label(resultDetails, "", 158, 33, 17, cyan, true)
 local contribution = label(resultDetails, "", 194, 31, 12, muted, false)
 local replay = button(result, "Queue again", 0, function() requestQueue("Queue") end, 0, .5)
@@ -680,6 +682,15 @@ local function draw()
    "%d cargo %s  ·  %d artifact%s %s", cargo, success and "secured" or "lost",
    attr("ResultArtifactCount") or 0, (attr("ResultArtifactCount") or 0) == 1 and "" or "s",
    success and "secured" or "lost")
+  local wispCount = attr("ResultWispCount") or 0
+  local hasWisps = wispCount > 0 and not trainingComplete
+  wispResult.Visible = hasWisps
+  wispResult.Text = success and ("Wisp secured: " .. (attr("ResultWispNames") or ""))
+   or (wispCount .. (wispCount == 1 and " Wisp Core lost" or " Wisp Cores lost"))
+  local offset = hasWisps and 44 or 0
+  earnings.Position = UDim2.fromOffset(14, 158 + offset)
+  contribution.Position = UDim2.fromOffset(14, 194 + offset)
+  resultDetails.CanvasSize = UDim2.fromOffset(0, 226 + offset)
   local artifacts = {}
   for _, artifact in ipairs(resultArtifacts) do
    local count = attr("Result_" .. artifact[1]) or 0
