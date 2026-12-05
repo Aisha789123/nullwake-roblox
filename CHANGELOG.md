@@ -109,3 +109,4 @@ The expedition HUD previews the Greed-adjusted cargo value once a bonus is avail
 The Locker now explains a locked skin or confirms the equipped one.
 Undiscovered Index entries now give a short hint about where to find their Cores.
 Gamepad focus now moves directly between Play and the collection, and B closes collection panels in the lobby.
+The loot scanner now prioritizes dropped drone and supply cargo so players can recover a fight's reward.

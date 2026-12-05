@@ -529,21 +529,27 @@ local function updateWaypoints(active, gatesOpen, preferExtraction)
  end
  if active and root and map and (player:GetAttribute("NW_ScanUntil") or 0) > workspace:GetServerTimeNow() then
   local hits = {}
-  local function gather(folder)
+  local function gather(folder, isCombatField)
    if not folder then return end
    for _, item in folder:GetChildren() do
-    if item:IsA("BasePart") and item.Name == "Crystal" and item.Transparency < 1 then
+    local dropped = isCombatField and (item.Name == "Drone salvage" or item:GetAttribute("SupplyDrop") == true)
+    if item:IsA("BasePart") and (dropped or item.Name == "Crystal") and item.Transparency < 1 then
      local distance = (item.Position - root.Position).Magnitude
-     if distance <= 58 then table.insert(hits, {item = item, distance = distance}) end
+     if distance <= 58 then table.insert(hits, {item = item, distance = distance, dropped = dropped}) end
     end
    end
   end
   gather(map:FindFirstChild("Salvage"))
   if map == world then gather(map:FindFirstChild("Survey Bunker")) end
-  table.sort(hits, function(left, right) return left.distance < right.distance end)
+  gather(field, true)
+  table.sort(hits, function(left, right)
+   if left.dropped ~= right.dropped then return left.dropped == true end
+   return left.distance < right.distance
+  end)
   for index = 1, math.min(5, #hits) do
    local hit = hits[index]
-   wanted[hit.item] = wanted[hit.item] or {string.format("SALVAGE · %d st", math.floor(hit.distance + .5)), cyan}
+   local caption = hit.dropped and "DROPPED SALVAGE" or "SALVAGE"
+   wanted[hit.item] = wanted[hit.item] or {string.format("%s · %d st", caption, math.floor(hit.distance + .5)), cyan}
    waypoint(hit.item)
   end
  end
