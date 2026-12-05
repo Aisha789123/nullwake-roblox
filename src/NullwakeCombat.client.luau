@@ -34,7 +34,7 @@ local function update()
   Actions:SetPosition("NullwakeFire", UDim2.fromScale(.72, .32))
   Actions:BindAction("NullwakeDash", dash, true, Enum.KeyCode.LeftShift, Enum.KeyCode.RightShift, Enum.KeyCode.ButtonB)
   Actions:SetTitle("NullwakeDash", "Dash")
-  Actions:SetPosition("NullwakeDash", UDim2.fromScale(.44, .54))
+  Actions:SetPosition("NullwakeDash", UDim2.fromScale(.44, .32))
   for _, name in ipairs({"NullwakeFire", "NullwakeDash"}) do
    local button = Actions:GetButton(name)
    if button then button.Size = UDim2.fromOffset(50, 50) end
@@ -92,6 +92,20 @@ local overlay = Instance.new("ScreenGui")
 overlay.Name = "NullwakeBlaster"
 overlay.ResetOnSpawn = false
 overlay.Parent = player:WaitForChild("PlayerGui")
+local function layoutTouchActions(dashButton)
+ local touchGui = player.PlayerGui:FindFirstChild("TouchGui")
+ local jump = touchGui and touchGui:FindFirstChild("JumpButton", true)
+ local fireButton = Actions:GetButton("NullwakeFire")
+ local parent = dashButton.Parent
+ if not jump or not jump.Visible or not fireButton or not parent then return end
+ local top = math.max(8, jump.AbsolutePosition.Y - dashButton.AbsoluteSize.Y - 8)
+ local offset = top - parent.AbsolutePosition.Y
+ local dashPosition = UDim2.new(.44, 0, 0, offset)
+ local firePosition = UDim2.new(.72, 0, 0, offset)
+ if dashButton.Position ~= dashPosition then Actions:SetPosition("NullwakeDash", dashPosition) end
+ if fireButton.Position ~= firePosition then Actions:SetPosition("NullwakeFire", firePosition) end
+end
+
 task.spawn(function()
  local previousTitle
  while script.Parent do
@@ -99,6 +113,7 @@ task.spawn(function()
   local inExpedition = (status == "Expedition" or status == "Training") and not player:GetAttribute("NW_DownedUntil")
   local dashButton = inExpedition and Actions:GetButton("NullwakeDash")
   if dashButton then
+   layoutTouchActions(dashButton)
    local remaining = math.max(0, math.ceil((player:GetAttribute("NW_DashReadyAt") or 0) - workspace:GetServerTimeNow()))
    local title = remaining > 0 and ("Dash " .. remaining) or "Dash"
    if title ~= previousTitle then Actions:SetTitle("NullwakeDash", title); previousTitle = title end
