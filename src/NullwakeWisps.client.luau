@@ -211,6 +211,26 @@ Actions:BindAction("NullwakeIndex", function(_, state)
  end
  return Enum.ContextActionResult.Pass
 end, false, Enum.KeyCode.ButtonL1)
+Actions:BindAction("NullwakeCollectionBack", function(_, state)
+ if state ~= Enum.UserInputState.Begin or not open.Visible then return Enum.ContextActionResult.Pass end
+ local focus = indexPanel.Visible and indexButton or grid.Visible and open or dailyPanel.Visible and dailyButton
+ if not focus then return Enum.ContextActionResult.Pass end
+ indexPanel.Visible, grid.Visible, dailyPanel.Visible = false, false, false
+ if Input.GamepadEnabled then GuiService.SelectedObject = focus end
+ return Enum.ContextActionResult.Sink
+end, false, Enum.KeyCode.ButtonB)
+
+task.spawn(function()
+ local console = player.PlayerGui:WaitForChild("NullwakeConsole", 10)
+ local bar = console and console:WaitForChild("ExpeditionQueue", 10)
+ local play = bar and bar:WaitForChild("Play", 10)
+ if not play then return end
+ play.NextSelectionRight = open
+ open.NextSelectionLeft = play
+ dailyButton.NextSelectionLeft = play
+ indexButton.NextSelectionLeft = play
+end)
+
 open.NextSelectionDown = dailyButton
 dailyButton.NextSelectionUp = open
 dailyButton.NextSelectionDown = indexButton
